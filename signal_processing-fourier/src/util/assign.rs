@@ -1,8 +1,8 @@
 use core::ops::{Add, AddAssign, Div, DivAssign, Mul, MulAssign};
 
-use num_complex::ComplexFloat;
+use num_complex::{Complex, ComplexFloat};
 
-use crate::util::TruncateIm;
+use crate::util::{IntoComplex, TruncateIm};
 
 pub trait RealMul: ComplexFloat
 {
@@ -24,6 +24,30 @@ where
     fn _real_mul(self, real: Self::Real) -> Self
     {
         self*real
+    }
+}
+
+pub trait ComplexMul: ComplexFloat
+{
+    fn _complex_mul(self, complex: Complex<Self::Real>) -> Complex<Self::Real>;
+}
+impl<C> ComplexMul for C
+where
+    C: ComplexFloat
+{
+    default fn _complex_mul(self, complex: Complex<Self::Real>) -> Complex<Self::Real>
+    {
+        self.into_complex()*complex
+    }
+}
+impl<C> ComplexMul for C
+where
+    C: ComplexFloat,
+    Complex<C::Real>: Mul<C, Output = Complex<C::Real>>
+{
+    fn _complex_mul(self, complex: Complex<Self::Real>) -> Complex<Self::Real>
+    {
+        complex*self
     }
 }
 
@@ -73,24 +97,24 @@ where
     }
 }
 
-pub const trait MulAssignSpec: ~const Mul<Output = Self> + Copy
+pub const trait MulAssignSpec<Rhs>: ~const Mul<Rhs, Output = Self> + Copy
 {
-    fn _mul_assign(&mut self, rhs: Self);
+    fn _mul_assign(&mut self, rhs: Rhs);
 }
-const impl<T> MulAssignSpec for T
+const impl<T, Rhs> MulAssignSpec<Rhs> for T
 where
-    T: ~const Mul<Output = Self> + Copy
+    T: ~const Mul<Rhs, Output = Self> + Copy
 {
-    default fn _mul_assign(&mut self, rhs: Self)
+    default fn _mul_assign(&mut self, rhs: Rhs)
     {
         *self = *self * rhs
     }
 }
-const impl<T> MulAssignSpec for T
+const impl<T, Rhs> MulAssignSpec<Rhs> for T
 where
-    T: ~const Mul<Output = Self> + Copy + ~const MulAssign
+    T: ~const Mul<Rhs, Output = Self> + Copy + ~const MulAssign<Rhs>
 {
-    fn _mul_assign(&mut self, rhs: Self)
+    fn _mul_assign(&mut self, rhs: Rhs)
     {
         *self *= rhs
     }

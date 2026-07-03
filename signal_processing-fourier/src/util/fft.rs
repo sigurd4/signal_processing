@@ -161,7 +161,7 @@ where
             .collect_nearest();
 
         let wn = Complex::cis(<T as NumCast>::from(if I {TAU} else {-TAU}/length::value::len(len) as f64).unwrap());
-        let mut wn_pk = Complex::one();
+        let mut wn_pk = Complex::<T>::one();
         for k in 0..ldiv
         {
             let p = x[0][k];
@@ -248,8 +248,8 @@ where
         let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); P])
             .collect_nearest();
 
-        let wn = Complex::cis(<T as NumCast>::from(if I {TAU} else {-TAU}/length::value::len(len) as f64).unwrap()).into();
-        let mut w = Complex::one();
+        let wn = Complex::cis(<T as NumCast>::from(if I {TAU} else {-TAU}/length::value::len(len) as f64).unwrap());
+        let mut w = Complex::<T>::one();
         for k in 0..ldiv
         {
             let x1 = &x[0][k];
@@ -681,7 +681,7 @@ where
         {
             -TAU
         }/length::value::len(len) as f64
-    ).unwrap()).into();
+    ).unwrap());
     let mut wnk = Complex::one();
 
     sequence.bulk_mut()
