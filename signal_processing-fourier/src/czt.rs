@@ -2,10 +2,10 @@ use core::borrow::{Borrow, BorrowMut};
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, CollectNearest, DoubleEndedBulk, IntoBulk};
-use num_traits::{Float, FloatConst, One, ToPrimitive, Zero};
+use num_traits::{Float, FloatConst, One, Zero};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::{Dft, SpectrumScaling, util::{AddAssignSpec, ComplexMul, DivAssignSpec, MulAssignSpec}};
+use crate::{Dft, SpectrumScaling, util::{AddAssignSpec, DivAssignSpec, MulAssignSpec}};
 
 /// # Chirp z-transform
 /// 
