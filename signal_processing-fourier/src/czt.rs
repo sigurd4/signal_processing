@@ -37,6 +37,15 @@ where
     }
 
     /// The inverse chirp z-transform.
+    /// 
+    /// Implementation based on [Generalizing the inverse FFT off the unit circle (Vladimir Sukhoy & Alexander Stoytchev)](https://www.nature.com/articles/s41598-019-50234-9.pdf).
+    /// 
+    /// Computes the inverse of the chirp z-transform. See [czt()](Czt::czt).
+    /// 
+    /// # Comparison with the IDFT (inverse discrete fourier transform)
+    /// 
+    /// If we set `ratio` to `e^(j2π/n)`, where `n` is the length of the sequence, and `point` to `1`, we obtain the IDFT.
+    /// The IDFT is therefore a subset of the inverse chirp-z-transform. Using [idft()](crate::Dft::idft) should be preferred in that case.
     fn iczt(&mut self, point: Complex<T>, ratio: Complex<T>)
     {
         self.iczt_scaled(point, ratio, SpectrumScaling::Balanced);
@@ -395,8 +404,8 @@ mod test
         let ratio = Complex::new(1.1, 0.1);
 
         let mut y = x;
-        y.czt_scaled(point, ratio, SpectrumScaling::Summed);
-        y.iczt_scaled(point, ratio, SpectrumScaling::Summed);
+        y.czt(point, ratio);
+        y.iczt(point, ratio);
 
         println!("{y:?}");
         assert!(tests::approx_eq(&x, &y, 1e-5))
