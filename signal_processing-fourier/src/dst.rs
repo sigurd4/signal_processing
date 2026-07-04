@@ -135,22 +135,27 @@ where
         let two = one + one;
         let sqrt_2 = T::Real::SQRT_2();
 
-        if matches!(scaling, SpectrumScaling::Balanced)
         {
+            let scale = match scaling
+            {
+                SpectrumScaling::Summed => two,
+                SpectrumScaling::Balanced => sqrt_2,
+                SpectrumScaling::Averaged => two,
+            };
             self.bulk_mut()
                 .last()
                 .map(|mut x| (*x.borrow_mut(), x))
                 .into_bulk()
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_mul(sqrt_2));
+                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(scale));
         }
 
         fst_iii::fst_iii_unscaled(self, None);
         
         if let Some(scale) = match scaling
         {
-            SpectrumScaling::Summed => None,
-            SpectrumScaling::Balanced => Some(Float::sqrt(two/<T::Real as NumCast>::from(length::value::len(len)).unwrap())),
-            SpectrumScaling::Averaged => Some(two/<T::Real as NumCast>::from(length::value::len(len)).unwrap())
+            SpectrumScaling::Summed => Some(two),
+            SpectrumScaling::Balanced => Some(two*Float::sqrt(two/<T::Real as NumCast>::from(length::value::len(len)).unwrap())),
+            SpectrumScaling::Averaged => Some(two*two/<T::Real as NumCast>::from(length::value::len(len)).unwrap())
         }
         {
             self.bulk_mut()
@@ -433,7 +438,7 @@ mod test
     #[test]
     fn test_dst_iii()
     {
-        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9]
             .into_bulk()
             .map(|x| x as f64)
             .collect_array();
@@ -546,31 +551,31 @@ mod test
     #[test]
     fn from_dct_ii()
     {
-        let a = [1, 2, 3, 4, 5]
+        let a = [1, 2, 3, 4, 5, 6, 7, 8]
             .into_bulk()
             .map(|x| x as f32)
             .collect_array();
 
-        let mut c = a;
-        c.dst_ii();
-
         let mut s = a;
-        s.bulk_mut()
+        s.dst_ii();
+
+        let mut c = a;
+        c.bulk_mut()
             .skip(1)
             .step_by(2)
             .for_each(|x| *x = -*x);
-        s.dct_ii();
-        s.reverse();
+        c.dct_ii();
+        c.reverse();
 
         println!("{s:?}");
         println!("{c:?}");
-        assert!(tests::approx_eq(&s, &c, 1e-5));
+        assert!(tests::approx_eq(&c, &s, 1e-5));
     }
 
     #[test]
     fn from_dct_iii()
     {
-        let a = [1, 2, 3, 4, 5]
+        let a = [1, 2, 3, 4]
             .into_bulk()
             .map(|x| x as f32)
             .collect_array();

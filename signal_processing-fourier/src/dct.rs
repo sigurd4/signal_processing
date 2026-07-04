@@ -595,8 +595,58 @@ mod test
         s.dst_ii();
         s.reverse();
 
+        println!("{c:?}");
+        println!("{s:?}");
+        assert!(tests::approx_eq(&s, &c, 1e-5));
+    }
+
+    #[test]
+    fn from_dst_iii()
+    {
+        let a = [1, 2, 3, 4, 5]
+            .into_bulk()
+            .map(|x| x as f32)
+            .collect_array();
+
+        let mut c = a;
+        c.dct_iii();
+
+        let mut s = a.into_bulk()
+            .rev()
+            .collect_array();
+        s.dst_iii();
+        s.bulk_mut()
+            .skip(1)
+            .step_by(2)
+            .for_each(|x| *x = -*x);
+
+        println!("{c:?}");
+        println!("{s:?}");
+        assert!(tests::approx_eq(&c, &s, 1e-5));
+    }
+
+    #[test]
+    fn from_dst_iv()
+    {
+        let a = [1, 2, 3, 4, 5]
+            .into_bulk()
+            .map(|x| x as f32)
+            .collect_array();
+
+        let mut c = a;
+        c.dct_iv();
+
+        let mut s = a.into_bulk()
+            .rev()
+            .collect_array();
+        s.dst_iv();
+        s.bulk_mut()
+            .skip(1)
+            .step_by(2)
+            .for_each(|x| *x = -*x);
+
         println!("{s:?}");
         println!("{c:?}");
-        assert!(tests::approx_eq(&s, &c, 1e-5));
+        assert!(tests::approx_eq(&c, &s, 1e-5));
     }
 }
