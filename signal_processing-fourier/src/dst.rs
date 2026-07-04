@@ -379,7 +379,7 @@ mod test
     #[test]
     fn test_dst_ii()
     {
-        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+        let a = [1, 2, 3, 4, 5, 6, 7, 8]
             .into_bulk()
             .map(|x| x as f64)
             .collect_array();
@@ -541,6 +541,30 @@ mod test
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
+    }
+
+    #[test]
+    fn from_dct_ii()
+    {
+        let a = [1, 2, 3, 4, 5]
+            .into_bulk()
+            .map(|x| x as f32)
+            .collect_array();
+
+        let mut c = a;
+        c.dst_ii();
+
+        let mut s = a;
+        s.bulk_mut()
+            .skip(1)
+            .step_by(2)
+            .for_each(|x| *x = -*x);
+        s.dct_ii();
+        s.reverse();
+
+        println!("{s:?}");
+        println!("{c:?}");
+        assert!(tests::approx_eq(&s, &c, 1e-5));
     }
 
     #[test]

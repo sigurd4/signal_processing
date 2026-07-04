@@ -1,9 +1,9 @@
 use core::{borrow::BorrowMut, f64::consts::FRAC_PI_2};
 
-use crate::{Dft, SpectrumScaling, temp, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
+use crate::{Dft, SpectrumScaling, temp, util::{self, AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
-use array_trait::length;
-use bulks::{AsBulk, Bulk, IntoBulk};
+use array_trait::length::{self, LengthValue};
+use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst, NumCast, Zero};
 
@@ -11,16 +11,139 @@ pub fn fst_ii_unscaled<B, C, T>(sequence: &mut B, mut temp: Option<&mut [C]>)
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
     B: ?Sized,
-    C: ComplexFloat<Real = T>,
+    C: ComplexFloat<Real = T> + 'static,
     T: Float + FloatConst + 'static
 {
-    if dst_ii_fft_unscaled(sequence, &mut temp)
+    if fst_ii_radix2_unscaled(sequence, &mut temp)
+        || dst_ii_fft_unscaled(sequence, &mut temp)
     {
         return
     }
     dst_ii_direct_unscaled(sequence, &mut temp);
 }
+pub fn partial_fst_ii_unscaled<B, C, T, M>(sequence: &mut B, temp: &mut [C], m: M)
+where
+    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    B: ?Sized,
+    C: ComplexFloat<Real = T> + 'static,
+    T: Float + FloatConst + 'static,
+    M: LengthValue
+{
+    let len = sequence.bulk_mut().length();
+    let n = length::value::div(len, length::value::max(m, [(); 1]));
+    let r = length::value::rem(len, length::value::max(m, [(); 1]));
+    
+    let mut buffer = util::recurse_buffer(sequence);
+    temp!(buffer for len);
 
+    let mut iter = temp.bulk_mut()
+        .zip(buffer)
+        .step_by(n)
+        .into_iter();
+    
+    for (temp, bulk) in iter.by_ref()
+        .take(length::value::len(m))
+    {
+        unsafe {
+            fst_ii_unscaled::<[_], C, T>(
+                core::slice::from_raw_parts_mut(temp, length::value::len(n)),
+                Some(core::slice::from_raw_parts_mut(bulk, length::value::len(n)))
+            )
+        }
+    }
+    if length::value::gt(r, [(); 0]) && let Some((temp, bulk)) = iter.next()
+    {
+        unsafe {
+            fst_ii_unscaled::<[_], C, T>(
+                core::slice::from_raw_parts_mut(temp, length::value::len(r)),
+                Some(core::slice::from_raw_parts_mut(bulk, length::value::len(r)))
+            )
+        }
+    }
+}
+/// Algorithm by Byeong Gi Lee, 1984. For details, see:
+/// See: http://citeseerx.ist.psu.edu/viewdoc/download?doi=10.1.1.118.3056&rep=rep1&type=pdf#page=34
+pub fn fst_ii_radix2_unscaled<B, C, T>(sequence: &mut B, temp: &mut Option<&mut [C]>) -> bool
+where
+    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    B: ?Sized,
+    C: ComplexFloat<Real = T> + 'static,
+    T: Float + FloatConst + 'static
+{
+    let len = sequence.bulk_mut().length();
+    if length::value::eq(length::value::rem(len, [(); 2]), [(); 0])
+    {
+        // Recursive FFT
+
+        temp!(temp for len);
+
+        let ldiv = length::value::len(len)/2;
+        let wn_half = Complex::cis(<T as NumCast>::from(FRAC_PI_2/length::value::len(len) as f64).unwrap());
+        let wn = wn_half*wn_half;
+        let mut wn_pk = wn_half;
+
+        {
+            let mut x = temp.chunks_mut(ldiv);
+            let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
+                .collect_nearest();
+            for k in 0..ldiv
+            {
+                let [x1, x2] = sequence.bulk_mut()
+                    .skip(k)
+                    .step_by(length::value::len(len) - k*2 - 1)
+                    .map(|mut x| *x.borrow_mut())
+                    .map(Some)
+                    .resize_with([(); _], || None)
+                    .try_collect_array()
+                    .unwrap();
+                
+                let p = x1 - x2;
+                let q = x1 + x2;
+
+                x[0][k] = p;
+                x[1][k] = q._real_div(wn_pk.re + wn_pk.re);
+
+                wn_pk._mul_assign(wn);
+            }
+        }
+        partial_fst_ii_unscaled(sequence, temp, [(); 2]);
+        let mut x = temp.chunks(ldiv);
+        let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
+            .collect_nearest();
+        for k in (1..ldiv).rev()
+        {
+            let p = x[0][k];
+            let q = x[1][k];
+            let r = x[1][k - 1];
+
+            let [mut x2, mut x1] = sequence.bulk_mut()
+                .skip(k*2)
+                .map(Some)
+                .resize_with([(); _], || None)
+                .try_collect_array()
+                .unwrap();
+            
+            *x1.borrow_mut() = p;
+            *x2.borrow_mut() = q + r;
+        }
+        if ldiv > 0
+        {
+            let p = x[0][0];
+            let q = x[1][0];
+
+            let [mut x2, mut x1] = sequence.bulk_mut()
+                .map(Some)
+                .resize_with([(); _], || None)
+                .try_collect_array()
+                .unwrap();
+            
+            *x1.borrow_mut() = p;
+            *x2.borrow_mut() = q;
+        }
+        return true;
+    }
+    false
+}
 pub fn dst_ii_fft_unscaled<B, C, T>(sequence: &mut B, temp: &mut Option<&mut [C]>) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
