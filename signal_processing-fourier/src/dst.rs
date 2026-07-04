@@ -438,7 +438,7 @@ mod test
     #[test]
     fn test_dst_iii()
     {
-        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9]
+        let a = [1, 2, 3, 4, 5, 6, 7, 8]
             .into_bulk()
             .map(|x| x as f64)
             .collect_array();
