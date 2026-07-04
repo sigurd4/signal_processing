@@ -575,7 +575,7 @@ mod test
     #[test]
     fn from_dct_iii()
     {
-        let a = [1, 2, 3, 4]
+        let a = [1, 2, 3, 4, 5, 6]
             .into_bulk()
             .map(|x| x as f32)
             .collect_array();

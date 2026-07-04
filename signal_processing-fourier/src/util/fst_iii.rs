@@ -1,6 +1,6 @@
 use core::{borrow::BorrowMut, f64::consts::FRAC_PI_2};
 
-use crate::{Dft, SpectrumScaling, temp, util::{self, AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm, fct_iii::fct_iii_unscaled}};
+use crate::{Dft, SpectrumScaling, temp, util::{self, AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length::{self, LengthValue};
 use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
@@ -46,7 +46,7 @@ where
         .take(length::value::len(m))
     {
         unsafe {
-            fct_iii_unscaled::<[_], C, T>(
+            fst_iii_unscaled::<[_], C, T>(
                 core::slice::from_raw_parts_mut(temp, length::value::len(n)),
                 Some(core::slice::from_raw_parts_mut(bulk, length::value::len(n)))
             )
@@ -55,7 +55,7 @@ where
     if length::value::gt(r, [(); 0]) && let Some((temp, bulk)) = iter.next()
     {
         unsafe {
-            fct_iii_unscaled::<[_], C, T>(
+            fst_iii_unscaled::<[_], C, T>(
                 core::slice::from_raw_parts_mut(temp, length::value::len(r)),
                 Some(core::slice::from_raw_parts_mut(bulk, length::value::len(r)))
             )
@@ -93,13 +93,13 @@ where
                     .try_collect_array()
                     .unwrap();
 
-                x[0][0] = p;
-                x[1][0] = q;
+                x[0][ldiv - 1] = p;
+                x[1][ldiv - 1] = q;
             }
-            for k in 1..ldiv
+            for k in 0..ldiv - 1
             {
                 let [r, q, p] = sequence.bulk_mut()
-                    .skip(2*ldiv - 2 - 2*k)
+                    .skip(2*k)
                     .map(|mut x| *x.borrow_mut())
                     .map(Some)
                     .resize_with([(); _], || None)
@@ -132,16 +132,8 @@ where
                 .try_collect_array()
                 .unwrap();
             
-            if k % 2 == 0
-            {
-                *x1.borrow_mut() = p + q;
-                *x2.borrow_mut() = -p + q;
-            }
-            else
-            {
-                *x1.borrow_mut() = -p - q;
-                *x2.borrow_mut() = p - q;
-            }
+            *x1.borrow_mut() = p + q;
+            *x2.borrow_mut() = -p + q;
 
             wn_pk._mul_assign(wn);
         }
