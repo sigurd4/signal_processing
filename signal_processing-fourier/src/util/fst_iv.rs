@@ -1,6 +1,6 @@
 use core::{borrow::BorrowMut, f64::consts::FRAC_PI_4};
 
-use crate::{Dft, SpectrumScaling, Temp, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
+use crate::{Dft, Temp, scaling::Mean, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
@@ -73,7 +73,7 @@ where
         .for_each(|(y, m)| {
             y._mul_assign(-m.conj());
         });
-    scratch_space.idft_scaled(SpectrumScaling::Averaged);
+    scratch_space.idft::<Mean>();
     let shift = -Complex::cis(T::FRAC_PI_4()/lenf)*Complex::i();
     scratch_space.bulk_mut()
         .for_each(|y| y._mul_assign(shift));

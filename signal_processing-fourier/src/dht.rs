@@ -2,7 +2,7 @@ use core::borrow::{Borrow, BorrowMut};
 
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
-use num_traits::{Float, FloatConst, Inv};
+use num_traits::{Float, FloatConst};
 use crate::{Dft, Permute, SpectrumScaling, util::TruncateIm};
 
 /// Discrete Hartley transform
@@ -11,19 +11,14 @@ where
     T: ComplexFloat
 {
     /// Discrete Hartley transform
-    fn dht(&mut self)
+    fn dht<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn idht<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.dht_scaled(SpectrumScaling::default())
-    }
-    fn idht(&mut self)
-    {
-        self.idht_scaled(SpectrumScaling::default())
-    }
-
-    fn dht_scaled(&mut self, scaling: SpectrumScaling);
-    fn idht_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dht_scaled(scaling.inv());
+        self.dht::<S::Inverse>();
     }
 }
 impl<B, T> Dht<T> for B
@@ -32,12 +27,14 @@ where
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn dht_scaled(&mut self, scaling: SpectrumScaling)
+    fn dht<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
         let mut y = (*self).bulk_mut()
             .map(|x| Complex { re: x.borrow().re(), im: x.borrow().im() })
             .collect::<Vec<_>, _>();
-        y.dft_scaled(scaling);
+        y.dft::<S>();
 
         for (y, mut x) in y.into_iter()
             .zip(self.bulk_mut())
@@ -56,7 +53,7 @@ mod test
     use bulks::{Bulk, IntoBulk};
     use linspace::Linspace;
 
-    use crate::{Dht, tests};
+    use crate::{Dht, SpectrumScaling, scaling::{Mean, Orthogonal, Summed}, tests};
 
     #[test]
     fn plot_dht()
@@ -68,7 +65,7 @@ mod test
         let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
 
         let mut xf = x;
-        xf.dht();
+        xf.dht::<Summed>();
 
         let w = (0.0..TAU).linspace_array::<N>();
 
@@ -76,8 +73,9 @@ mod test
             .unwrap()
     }
 
-    #[test]
-    fn identities()
+    fn identities<S>()
+    where
+        S: SpectrumScaling
     {
         let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
             .into_bulk()
@@ -85,10 +83,25 @@ mod test
             .collect_array();
 
         let mut b = a;
-        b.dht();
-        b.idht();
+        b.dht::<S>();
+        b.idht::<S>();
 
         assert!(tests::approx_eq(&a, &b, 1e-5))
+    }
+    #[test]
+    fn identities_summed()
+    {
+        identities::<Summed>();
+    }
+    #[test]
+    fn identities_orthogonal()
+    {
+        identities::<Orthogonal>();
+    }
+    #[test]
+    fn identities_mean()
+    {
+        identities::<Mean>();
     }
 
     #[test]
@@ -100,7 +113,7 @@ mod test
             .collect_array();
 
         let mut b = a;
-        b.dht();
+        b.dht::<Summed>();
 
         println!("{b:?}")
     }

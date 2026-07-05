@@ -2,53 +2,21 @@ use core::borrow::BorrowMut;
 
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::Complex;
-use num_traits::{Float, FloatConst, Inv};
-use crate::{Permute, Temp, util::{DivAssignSpec, fft}};
-
-#[derive(Clone, Copy, Debug, Default)]
-pub enum SpectrumScaling
-{
-    #[default]
-    Summed,
-    Balanced,
-    Averaged
-}
-
-impl Inv for SpectrumScaling
-{
-    type Output = Self;
-
-    fn inv(self) -> Self::Output
-    {
-        match self
-        {
-            Self::Summed => Self::Averaged,
-            Self::Balanced => Self::Balanced,
-            Self::Averaged => Self::Summed
-        }
-    }
-}
+use num_traits::{Float, FloatConst};
+use crate::{Permute, SpectrumScaling, Temp, util::{DivAssignSpec, fft}};
 
 pub trait Dft<T>: Permute<Complex<T>>
 where
     T: Float + FloatConst
 {
     #[doc(alias = "fft")]
-    fn dft(&mut self)
-    {
-        self.dft_scaled(SpectrumScaling::default());
-    }
+    fn dft<S>(&mut self)
+    where
+        S: SpectrumScaling;
     #[doc(alias = "ifft")]
-    fn idft(&mut self)
-    {
-        self.idft_scaled(SpectrumScaling::default());
-    }
-
-    #[doc(alias = "fft_scaled")]
-    fn dft_scaled(&mut self, scaling: SpectrumScaling);
-
-    #[doc(alias = "ifft_scaled")]
-    fn idft_scaled(&mut self, scaling: SpectrumScaling);
+    fn idft<S>(&mut self)
+    where
+        S: SpectrumScaling;
 }
 impl<B, T> Dft<T> for B
 where
@@ -56,33 +24,27 @@ where
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn dft_scaled(&mut self, scaling: SpectrumScaling)
+    fn dft<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
         fft::fft_unscaled::<_, _, false>(&mut Temp::new(self));
 
         let bulk = self.bulk_mut();
-        if let Some(norm) = match scaling
-        {
-            SpectrumScaling::Summed => None,
-            SpectrumScaling::Balanced => Some(Float::sqrt(T::from(bulk.len()).unwrap())),
-            SpectrumScaling::Averaged => Some(T::from(bulk.len()).unwrap())
-        }
+        if let Some(norm) = S::dft_norm::<T>(bulk.length())
         {
             bulk.for_each(|mut x| x.borrow_mut()._div_assign(norm))
         }
     }
     
-    fn idft_scaled(&mut self, scaling: SpectrumScaling)
+    fn idft<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
         fft::fft_unscaled::<_, _, true>(&mut Temp::new(self));
 
         let bulk = self.bulk_mut();
-        if let Some(norm) = match scaling
-        {
-            SpectrumScaling::Summed => Some(T::from(bulk.len()).unwrap()),
-            SpectrumScaling::Balanced => Some(Float::sqrt(T::from(bulk.len()).unwrap())),
-            SpectrumScaling::Averaged => None
-        }
+        if let Some(norm) = S::Inverse::dft_norm::<T>(bulk.length())
         {
             bulk.for_each(|mut x| x.borrow_mut()._div_assign(norm))
         }
@@ -98,7 +60,7 @@ mod test
     use linspace::Linspace;
     use num_complex::Complex;
 
-    use crate::{Dft, SpectrumScaling, Temp, tests, util};
+    use crate::{Dft, Temp, scaling::{Orthogonal, Summed}, tests, util};
 
     #[test]
     fn plot_dft()
@@ -111,7 +73,7 @@ mod test
 
         let w = (0.0..TAU).linspace_array::<N>();
         let mut xf = x.map(Complex::from);
-        xf.dft();
+        xf.dft::<Summed>();
 
         ezplot::plot_curves("X(e^jw)", "plots/x_z_dft.png", [w.into_bulk().zip(xf.map(|xf| xf.norm()))])
             .unwrap()
@@ -128,8 +90,8 @@ mod test
 
         let t: [_; N] = (0.0..T).linspace_array::<N>();
         let mut y = x.map(Complex::from);
-        y.dft();
-        y.idft();
+        y.dft::<Summed>();
+        y.idft::<Summed>();
 
         ezplot::plot_curves("x(t)", "plots/x_t_idft.png", [t.into_bulk().zip(y.map(|y| y.re)), t.into_bulk().zip(x)])
             .unwrap()
@@ -160,7 +122,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.dft_scaled(SpectrumScaling::Summed);
+        b.dft::<Summed>();
         dft_direct_unscaled(&mut c);
 
         println!("{b:?}");
@@ -169,7 +131,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.dft_scaled(SpectrumScaling::Balanced);
+        b.dft::<Orthogonal>();
         dft_direct(&mut c);
 
         println!("{b:?}");
@@ -202,7 +164,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.idft_scaled(SpectrumScaling::Balanced);
+        b.idft::<Orthogonal>();
         idft_direct(&mut c);
 
         println!("{b:?}");
@@ -211,7 +173,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.idft_scaled(SpectrumScaling::Averaged);
+        b.idft::<Summed>();
         idft_direct_unscaled(&mut c);
 
         println!("{b:?}");

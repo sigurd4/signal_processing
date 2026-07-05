@@ -3,7 +3,7 @@ use core::borrow::{Borrow, BorrowMut};
 use array_trait::length;
 use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
-use crate::{Dft, Permute, SpectrumScaling, util::{IntoComplex, MulAssignSpec, TruncateIm}};
+use crate::{Dft, Permute, scaling::Summed, util::{IntoComplex, MulAssignSpec, TruncateIm}};
 
 /// Discrete Hilbert transform
 pub trait Hilbert<T>: Permute<T>
@@ -30,7 +30,7 @@ where
             .collect_nearest();
         let y: &mut [_] = y.borrow_mut();
         
-        y.dft_scaled(SpectrumScaling::Summed);
+        y.dft::<Summed>();
 
         let (y1, y2) = y.bulk_mut()
             .skip([(); 1])
@@ -38,7 +38,7 @@ where
         y1.for_each(|y| y._mul_assign(-Complex::i()));
         y2.for_each(|y| y._mul_assign(Complex::i()));
         
-        y.idft_scaled(SpectrumScaling::Summed);
+        y.idft::<Summed>();
         
         bulks::zip(y, self.bulk_mut())
             .for_each(|(y, mut x)| *x.borrow_mut() = T::truncate_im(*y));

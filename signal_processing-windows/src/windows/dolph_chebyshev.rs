@@ -4,7 +4,7 @@ use array_trait::length::{self, Length};
 use bulks::{Bulk, CollectNearest};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst, Zero};
-use signal_processing_fourier::Dft;
+use signal_processing_fourier::{Dft, scaling::Summed};
 
 use crate::{Shape, WindowFn};
 
@@ -59,7 +59,7 @@ where
         let wr = if m % 2 == 0
         {
             let w: &mut [_] = w.borrow_mut();
-            w.dft();
+            w.dft::<Summed>();
             let mut wr = bulks::repeat_n(T::zero(), len)
                 .collect_nearest();
             let mm = (m + 2)/2;
@@ -82,7 +82,7 @@ where
             {
                 *w = *w * Complex::cis(T::PI()*T::from(k).unwrap()/(l + one))
             }
-            w.dft();
+            w.dft::<Summed>();
             let mut wr = bulks::repeat_n(T::zero(), len)
                 .collect_nearest();
             let mm = (m + 1)/2 + 1;

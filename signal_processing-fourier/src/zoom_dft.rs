@@ -12,21 +12,14 @@ where
     T: Float + FloatConst
 {
     #[doc(alias = "zoom_fft")]
-    fn zoom_dft(&mut self, angle: Range<T>)
-    {
-        self.zoom_dft_scaled(angle, SpectrumScaling::default());
-    }
+    fn zoom_dft<S>(&mut self, angle: Range<T>)
+    where
+        S: SpectrumScaling;
 
     #[doc(alias = "zoom_ifft")]
-    fn zoom_idft(&mut self, angle: Range<T>)
-    {
-        self.zoom_idft_scaled(angle, SpectrumScaling::default());
-    }
-
-    #[doc(alias = "zoom_fft_scaled")]
-    fn zoom_dft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling);
-    #[doc(alias = "zoom_ifft_scaled")]
-    fn zoom_idft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling);
+    fn zoom_idft<S>(&mut self, angle: Range<T>)
+    where
+        S: SpectrumScaling;
 }
 impl<B, T> ZoomDft<T> for B
 where
@@ -34,15 +27,19 @@ where
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn zoom_dft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling)
+    fn zoom_dft<S>(&mut self, angle: Range<T>)
+    where
+        S: SpectrumScaling
     {
         let len = self.bulk_mut().len();
-        self.czt_scaled(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()), scaling);
+        self.czt::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()));
     }
-    fn zoom_idft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling)
+    fn zoom_idft<S>(&mut self, angle: Range<T>)
+    where
+        S: SpectrumScaling
     {
         let len = self.bulk_mut().len();
-        self.iczt_scaled(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()), scaling);
+        self.iczt::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()));
     }
 }
 
@@ -55,7 +52,7 @@ mod test
     use linspace::Linspace;
     use num_complex::Complex;
 
-    use crate::{Dft, ZoomDft, tests};
+    use crate::{Dft, ZoomDft, scaling::Summed, tests};
 
     #[test]
     fn plot_zoom_dft()
@@ -70,7 +67,7 @@ mod test
         let w = (0.0..TAU).linspace_array::<N>();
         let xf = core::array::from_fn::<_, K, _>(|i| {
             let mut xf = x.map(Complex::from);
-            xf.zoom_dft(0.0..TAU*2.0f64.powi(i as i32 + 1));
+            xf.zoom_dft::<Summed>(0.0..TAU*2.0f64.powi(i as i32 + 1));
             xf
         });
 
@@ -84,8 +81,8 @@ mod test
 
         let mut y1 = x;
         let mut y2 = x;
-        y1.dft();
-        y2.zoom_dft(0.0..TAU);
+        y1.dft::<Summed>();
+        y2.zoom_dft::<Summed>(0.0..TAU);
 
         println!("{y1:?}");
         println!("{y2:?}");
@@ -100,8 +97,8 @@ mod test
         let angle = 0.0..TAU/0.33;
 
         let mut y = x;
-        y.zoom_dft(angle.clone());
-        y.zoom_idft(angle);
+        y.zoom_dft::<Summed>(angle.clone());
+        y.zoom_idft::<Summed>(angle);
 
         println!("{y:?}");
         assert!(tests::approx_eq(&x, &y, 1e-5))

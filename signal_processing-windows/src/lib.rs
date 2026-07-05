@@ -289,7 +289,7 @@ mod tests
     use linspace::Linspace;
     use num_complex::Complex;
     use num_traits::Zero;
-    use signal_processing_fourier::Dft;
+    use signal_processing_fourier::{Dft, scaling::Summed};
     use to_snake_case::ToSnakeCase;
 
     use crate::{Shape, Window, WindowFn};
@@ -313,7 +313,7 @@ mod tests
             .map(Complex::from)
             .chain([Complex::zero(); N/2])
             .collect_array();
-        w_f.dft();
+        w_f.dft::<Summed>();
         w_f.rotate_right(N/4);
         let data = (-PI..PI).linspace(w.len()).zip(w_f.into_bulk().map(|w| 20.0*w.norm().log10()));
         

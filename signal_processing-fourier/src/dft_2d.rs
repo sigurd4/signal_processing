@@ -6,43 +6,42 @@ use crate::{Dft, SpectrumScaling};
 
 pub trait Dft2D
 {
-    fn dft_2d(&mut self)
-    {
-        self.dft_2d_scaled(SpectrumScaling::default());
-    }
-    fn idft_2d(&mut self)
-    {
-        self.idft_2d_scaled(SpectrumScaling::default());
-    }
-
-    fn dft_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn idft_2d_scaled(&mut self, scaling: SpectrumScaling);
+    fn dft_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn idft_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
 }
 impl<S, T> Dft2D for ArrayBase<S, Ix2>
 where
     S: DataMut<Elem = Complex<T>>,
     T: Float + FloatConst + 'static
 {
-    fn dft_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dft_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dft_scaled(scaling);
+            row.dft::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dft_scaled(scaling);
+            column.dft::<SS>();
         }
     }
-    fn idft_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn idft_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.idft_scaled(scaling);
+            row.idft::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.idft_scaled(scaling);
+            column.idft::<SS>();
         }
     }
 }
@@ -56,7 +55,7 @@ mod test
     use num_complex::Complex;
     use num_traits::Zero;
 
-    use crate::Dft2D;
+    use crate::{Dft2D, scaling::Summed};
 
     #[test]
     fn it_works()
@@ -69,7 +68,7 @@ mod test
             .collect_array();
 
         let mut b = ndarray::arr2(&a);
-        b.dft_2d();
+        b.dft_2d::<Summed>();
         
         println!("{b:?}");
     }
@@ -93,11 +92,11 @@ mod test
         });
         
         println!("DFT begin.");
-        r.dft_2d();
+        r.dft_2d::<Summed>();
         println!("DFT done.");
-        g.dft_2d();
+        g.dft_2d::<Summed>();
         println!("DFT done.");
-        b.dft_2d();
+        b.dft_2d::<Summed>();
         println!("DFT done.");
 
         for i in 0..n
@@ -147,11 +146,11 @@ mod test
         }
 
         println!("IDFT begin.");
-        r.idft_2d();
+        r.idft_2d::<Summed>();
         println!("IDFT done.");
-        g.idft_2d();
+        g.idft_2d::<Summed>();
         println!("IDFT done.");
-        b.idft_2d();
+        b.idft_2d::<Summed>();
         println!("IDFT done.");
 
         for i in 0..n

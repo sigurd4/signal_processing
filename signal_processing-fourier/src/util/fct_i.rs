@@ -1,6 +1,6 @@
 use core::{borrow::BorrowMut, f64::consts::PI};
 
-use crate::{Dft, SpectrumScaling, Temp, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
+use crate::{Dft, Temp, scaling::Summed, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
@@ -56,7 +56,7 @@ where
         .map(|mut x| *x.borrow_mut())
         .zip(scratch_space.bulk_mut().skip(len).rev())
         .for_each(|(x, y)| *y = x.into_complex());
-    scratch_space.dft_scaled(SpectrumScaling::Summed);
+    scratch_space.dft::<Summed>();
     let (y1, y2) = (*scratch_space).bulk()
         .split_at(len);
     let (y1, y3) = y1.split_at(len_m1);

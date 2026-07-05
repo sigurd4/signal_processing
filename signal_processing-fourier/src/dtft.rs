@@ -1,22 +1,15 @@
-use num_traits::{Float, NumCast, One, Zero};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::SpectrumScaling;
+use crate::{Dtzt, SpectrumScaling};
 
 /// Discrete-time Fourier transform
 pub trait Dtft: IntoIterator<Item: ComplexFloat>
 {
     /// Discrete-time Fourier transform
-    fn dtft(self, omega: <Self::Item as ComplexFloat>::Real) -> Complex<<Self::Item as ComplexFloat>::Real>
+    fn dtft<S>(self, omega: <Self::Item as ComplexFloat>::Real) -> Complex<<Self::Item as ComplexFloat>::Real>
     where
-        Self: Sized
-    {
-        self.dtft_scaled(omega, SpectrumScaling::default())
-    }
-
-    fn dtft_scaled(self, omega: <Self::Item as ComplexFloat>::Real, scaling: SpectrumScaling) -> Complex<<Self::Item as ComplexFloat>::Real>
-    where
-        Self: Sized;
+        Self: Sized,
+        S: SpectrumScaling;
 }
 
 impl<I, T> Dtft for I
@@ -24,30 +17,13 @@ where
     I: IntoIterator<Item = T> + ?Sized,
     T: ComplexFloat
 {
-    fn dtft_scaled(self, omega: T::Real, scaling: SpectrumScaling) -> Complex<T::Real>
+    fn dtft<S>(self, omega: <Self::Item as ComplexFloat>::Real) -> Complex<<Self::Item as ComplexFloat>::Real>
     where
-        Self: Sized
+        Self: Sized,
+        S: SpectrumScaling
     {
-        let mut y = Complex::zero();
-        let z1 = Complex::cis(-omega);
-        let mut z = Complex::one();
-        let mut l = 0;
-        for x in self
-        {
-            y = y + Complex { re: x.re(), im: x.im() } *z;
-            z = z*z1;
-            l += 1;
-        }
-        if let Some(scale) = match scaling
-        {
-            SpectrumScaling::Summed => None,
-            SpectrumScaling::Balanced => Some(Float::sqrt(<T::Real as NumCast>::from(l).unwrap())),
-            SpectrumScaling::Averaged => Some(<T::Real as NumCast>::from(l).unwrap()),
-        }
-        {
-            y = y/scale
-        }
-        y
+        let z = Complex::cis(-omega);
+        self.dtzt::<S>(z)
     }
 }
 
@@ -58,22 +34,22 @@ mod test
 
     use num_complex::Complex;
 
-    use crate::{Dft, Dtft, tests};
+    use crate::{Dft, Dtft, scaling::Summed, tests};
 
     #[test]
-    fn comparison_with_dft()
+    fn equals_dft()
     {
         let x = [1, 2, 3, 4, 5, 6, 7, 8].map(|x| x as f64);
 
         let mut x_dft = x.map(|x| Complex::from(x));
-        x_dft.dft();
+        x_dft.dft::<Summed>();
 
         for (n, xf_dft) in x_dft.into_iter()
             .enumerate()
         {
             let omega = TAU*n as f64/x.len() as f64;
 
-            let xf_dtft = x.dtft(omega);
+            let xf_dtft = x.dtft::<Summed>(omega);
 
             println!("{xf_dtft}");
             assert!(tests::approx_eq(&[xf_dft], &[xf_dtft], 1e-5))
@@ -89,8 +65,8 @@ mod test
         let b = [omega, omega];
         let a = [2.0 + omega, -2.0 + omega];
 
-        let bf = b.dtft(omega);
-        let af = a.dtft(omega);
+        let bf = b.dtft::<Summed>(omega);
+        let af = a.dtft::<Summed>(omega);
 
         let gf = (bf/af).norm();
 

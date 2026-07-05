@@ -1,6 +1,5 @@
 use ndarray::{ArrayBase, DataMut, Ix2};
 use num_complex::ComplexFloat;
-use num_traits::Inv;
 
 use crate::{Dct, SpectrumScaling};
 
@@ -9,60 +8,42 @@ use crate::{Dct, SpectrumScaling};
 /// The discrete cosine-transform is the real-valued fourier transform of the even extension of a sequence.
 pub trait Dct2D
 {
-    fn dct_i_2d(&mut self)
-    {
-        self.dct_i_2d_scaled(SpectrumScaling::default());
-    }
-    fn dct_ii_2d(&mut self)
-    {
-        self.dct_ii_2d_scaled(SpectrumScaling::default());
-    }
-    fn dct_iii_2d(&mut self)
-    {
-        self.dct_iii_2d_scaled(SpectrumScaling::default());
-    }
-    fn dct_iv_2d(&mut self)
-    {
-        self.dct_iv_2d_scaled(SpectrumScaling::default());
-    }
+    fn dct_i_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dct_ii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dct_iii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dct_iv_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
 
-    fn idct_i_2d(&mut self)
+    fn idct_i_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idct_i_2d_scaled(SpectrumScaling::default());
+        self.dct_i_2d::<S::Inverse>();
     }
-    fn idct_ii_2d(&mut self)
+    fn idct_ii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idct_ii_2d_scaled(SpectrumScaling::default());
+        self.dct_iii_2d::<S::Inverse>();
     }
-    fn idct_iii_2d(&mut self)
+    fn idct_iii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idct_iii_2d_scaled(SpectrumScaling::default());
+        self.dct_ii_2d::<S::Inverse>();
     }
-    fn idct_iv_2d(&mut self)
+    fn idct_iv_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idct_iv_2d_scaled(SpectrumScaling::default());
-    }
-
-    fn dct_i_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn dct_ii_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn dct_iii_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn dct_iv_2d_scaled(&mut self, scaling: SpectrumScaling);
-
-    fn idct_i_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dct_i_2d_scaled(scaling.inv());
-    }
-    fn idct_ii_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dct_iii_2d_scaled(scaling.inv());
-    }
-    fn idct_iii_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dct_ii_2d_scaled(scaling.inv());
-    }
-    fn idct_iv_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dct_iv_2d_scaled(scaling.inv());
+        self.dct_iv_2d::<S::Inverse>();
     }
 }
 impl<S, A> Dct2D for ArrayBase<S, Ix2, A>
@@ -70,48 +51,56 @@ where
     S: DataMut<Elem = A>,
     A: ComplexFloat + 'static
 {
-    fn dct_i_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dct_i_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dct_i_scaled(scaling);
+            row.dct_i::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dct_i_scaled(scaling);
+            column.dct_i::<SS>();
         }
     }
-    fn dct_ii_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dct_ii_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dct_ii_scaled(scaling);
+            row.dct_ii::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dct_ii_scaled(scaling);
+            column.dct_ii::<SS>();
         }
     }
-    fn dct_iii_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dct_iii_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dct_iii_scaled(scaling);
+            row.dct_iii::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dct_iii_scaled(scaling);
+            column.dct_iii::<SS>();
         }
     }
-    fn dct_iv_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dct_iv_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dct_iv_scaled(scaling);
+            row.dct_iv::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dct_iv_scaled(scaling);
+            column.dct_iv::<SS>();
         }
     }
 }
@@ -123,7 +112,7 @@ mod test
     use image::{GenericImage, GenericImageView, Rgba};
     use ndarray::Array2;
 
-    use crate::Dct2D;
+    use crate::{Dct2D, scaling::Summed};
 
     #[test]
     fn it_works()
@@ -136,7 +125,7 @@ mod test
             .collect_array();
 
         let mut b = ndarray::arr2(&a);
-        b.dct_i_2d();
+        b.dct_i_2d::<Summed>();
         
         println!("{b:?}");
     }
@@ -160,11 +149,11 @@ mod test
         });
         
         println!("DCT-II begin.");
-        r.dct_ii_2d();
+        r.dct_ii_2d::<Summed>();
         println!("DCT-II done.");
-        g.dct_ii_2d();
+        g.dct_ii_2d::<Summed>();
         println!("DCT-II done.");
-        b.dct_ii_2d();
+        b.dct_ii_2d::<Summed>();
         println!("DCT-II done.");
 
         for i in 0..n
@@ -201,11 +190,11 @@ mod test
         }
 
         println!("DCT-III begin.");
-        r.idct_ii_2d();
+        r.idct_ii_2d::<Summed>();
         println!("DCT-III done.");
-        g.idct_ii_2d();
+        g.idct_ii_2d::<Summed>();
         println!("DCT-III done.");
-        b.idct_ii_2d();
+        b.idct_ii_2d::<Summed>();
         println!("DCT-III done.");
 
         for i in 0..n

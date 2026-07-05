@@ -28,6 +28,7 @@ moddef::moddef!(
         hilbert_2d for cfg(feature = "ndarray"),
         hilbert,
         dtft,
+        dtzt,
         dwht,
         zoom_dft
     },
@@ -38,6 +39,114 @@ moddef::moddef!(
         scratch_space
     }
 );
+
+pub trait SpectrumScaling
+{
+    type Inverse: SpectrumScaling<Inverse = Self>;
+
+    fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+    where
+        T: Float + FloatConst;
+    fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+    where
+        T: Float + FloatConst;
+    fn ortho_term_norm<'a, T>() -> Option<T>
+    where
+        T: Float + FloatConst;
+    fn wht_norm_exp() -> i32;
+}
+pub mod scaling
+{
+    use array_trait::length::{self, LengthValue};
+    use num_traits::{Float, FloatConst, NumCast};
+
+    use crate::SpectrumScaling;
+
+    pub enum Summed {}
+    impl SpectrumScaling for Summed
+    {
+        type Inverse = Mean;
+
+        fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            None
+        }
+        fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            None
+        }
+        fn ortho_term_norm<'a, T>() -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            None
+        }
+        fn wht_norm_exp() -> i32
+        {
+            3
+        }
+    }
+    pub enum Orthogonal {}
+    impl SpectrumScaling for Orthogonal
+    {
+        type Inverse = Orthogonal;
+
+        fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt())
+        }
+        fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt()/T::SQRT_2())
+        }
+        fn ortho_term_norm<'a, T>() -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            Some(T::SQRT_2())
+        }
+        fn wht_norm_exp() -> i32
+        {
+            0
+        }
+    }
+    pub enum Mean {}
+    impl SpectrumScaling for Mean
+    {
+        type Inverse = Summed;
+
+        fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            Some(<T as NumCast>::from(length::value::len(len)).unwrap())
+        }
+        fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            Some(<T as NumCast>::from(length::value::len(len)).unwrap()/(T::one() + T::one()))
+        }
+        fn ortho_term_norm<'a, T>() -> Option<T>
+        where
+            T: Float + FloatConst
+        {
+            None
+        }
+        fn wht_norm_exp() -> i32
+        {
+            -3
+        }
+    }
+}
 
 struct Temp<'a, B, E, L = <<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length as Length>::Value>
 where
@@ -408,18 +517,19 @@ use std::alloc::Allocator;
 use array_trait::{AsSlice, length::{self, Length, LengthValue}};
 use bulks::{AsBulk, Bulk, IntoBulk};
 use bytemuck::{AnyBitPattern, NoUninit, Pod};
-use num_traits::Zero;
+use num_complex::ComplexFloat;
+use num_traits::{Float, FloatConst, Inv, Zero};
 
 pub mod asm
 {
     use num_complex::Complex;
 
-use crate::{Dft, SpectrumScaling};
+use crate::{Dft, SpectrumScaling, scaling::Summed};
 
     #[unsafe(no_mangle)]
     pub fn asm_dft(a: &mut [Complex<f64>; 2])
     {
-        a.dft_scaled(SpectrumScaling::Summed);
+        a.dft::<Summed>();
     }
 }
 

@@ -5,7 +5,7 @@ use bulks::{AsBulk, Bulk, CollectNearest, DoubleEndedBulk, IntoBulk};
 use num_traits::{Float, FloatConst, One, Zero};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::{Dft, SpectrumScaling, util::{AddAssignSpec, DivAssignSpec, MulAssignSpec}};
+use crate::{Dft, SpectrumScaling, scaling::Summed, util::{AddAssignSpec, DivAssignSpec, MulAssignSpec}};
 
 /// # Chirp z-transform
 /// 
@@ -31,10 +31,9 @@ where
     /// The signal's z-transform is a function across a plane. Just like the DFT, this computes a one-dimensional spectrum of the z-transform along a curve.
     /// The difference is, here: the curve can be configured.
     /// The DFT follows the unit-circle in the z-domain, while the chirp-z-transform follows a configurable chirp-curve.
-    fn czt(&mut self, point: Complex<T>, ratio: Complex<T>)
-    {
-        self.czt_scaled(point, ratio, SpectrumScaling::default());
-    }
+    fn czt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    where
+        S: SpectrumScaling;
 
     /// The inverse chirp z-transform.
     /// 
@@ -46,13 +45,9 @@ where
     /// 
     /// If we set `ratio` to `e^(j2π/n)`, where `n` is the length of the sequence, and `point` to `1`, we obtain the IDFT.
     /// The IDFT is therefore a subset of the inverse chirp-z-transform. Using [idft()](crate::Dft::idft) should be preferred in that case.
-    fn iczt(&mut self, point: Complex<T>, ratio: Complex<T>)
-    {
-        self.iczt_scaled(point, ratio, SpectrumScaling::default());
-    }
-
-    fn czt_scaled(&mut self, point: Complex<T>, ratio: Complex<T>, scaling: SpectrumScaling);
-    fn iczt_scaled(&mut self, point: Complex<T>, ratio: Complex<T>, scaling: SpectrumScaling);
+    fn iczt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    where
+        S: SpectrumScaling;
 }
 impl<B, T> Czt<T> for B
 where
@@ -60,7 +55,9 @@ where
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn czt_scaled(&mut self, point: Complex<T>, ratio: Complex<T>, scaling: SpectrumScaling)
+    fn czt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    where
+        S: SpectrumScaling
     {
         let n = self.bulk_mut().length();
         let nfft = length::value::len(length::value::saturating_sub(length::value::mul(n, [(); 2]), [(); 1])).next_power_of_two();
@@ -83,7 +80,7 @@ where
             .map(Complex::inv)
             .resize(nfft, Complex::zero())
             .collect::<Vec<_>, _>();
-        fw.dft_scaled(SpectrumScaling::Summed);
+        fw.dft::<Summed>();
 
         let a_recip = point.recip();
         let mut apmk = Complex::one();
@@ -98,12 +95,12 @@ where
             .resize(nfft, Complex::zero())
             .collect();
 
-        fg.dft_scaled(SpectrumScaling::Summed);
+        fg.dft::<Summed>();
         let mut gg = fg.into_bulk()
             .zip(fw)
             .map(|(fg, fw)| fg*fw)
             .collect::<Vec<_>, _>();
-        gg.idft_scaled(SpectrumScaling::Summed);
+        gg.idft::<Summed>();
 
         for (y, mut x) in gg.into_bulk()
             .zip(w2.borrow())
@@ -115,27 +112,19 @@ where
             *x.borrow_mut() = y
         }
 
-        if let Some(norm) = match scaling
-        {
-            SpectrumScaling::Summed => None,
-            SpectrumScaling::Balanced => Some(Float::sqrt(T::from(length::value::len(n)).unwrap())),
-            SpectrumScaling::Averaged => Some(T::from(length::value::len(n)).unwrap())
-        }
+        if let Some(norm) = S::dft_norm::<T>(n)
         {
             self.bulk_mut().for_each(|mut x| x.borrow_mut()._div_assign(norm))
         }
     }
-    fn iczt_scaled(&mut self, a: Complex<T>, w: Complex<T>, scaling: SpectrumScaling)
+    fn iczt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    where
+        S: SpectrumScaling
     {
         let len = self.bulk_mut().length();
         let nfft = length::value::len(length::value::saturating_sub(length::value::mul(len, [(); 2]), [(); 1])).next_power_of_two();
 
-        if let Some(norm) = match scaling
-        {
-            SpectrumScaling::Summed => None,
-            SpectrumScaling::Balanced => Some(Float::sqrt(T::from(length::value::len(len)).unwrap())),
-            SpectrumScaling::Averaged => Some(T::from(length::value::len(len)).unwrap())
-        }
+        if let Some(norm) = S::dft_norm::<T>(len)
         {
             self.bulk_mut().for_each(|mut x| x.borrow_mut()._mul_assign(norm))
         }
@@ -143,7 +132,7 @@ where
         let c = self.bulk_mut()
             .enumerate()
             .map(|(k, mut x)| {
-                let wk = w.sqrt().powi(-(k as i32)).powi(k as i32);
+                let wk = ratio.sqrt().powi(-(k as i32)).powi(k as i32);
                 x.borrow_mut()._mul_assign(wk);
                 wk
             }).collect::<Vec<_>, _>();
@@ -151,7 +140,7 @@ where
         let n = length::value::len(len);
         let mut u = bulks::range([(); 0], len)
             .map(|k| {
-                let uk = w.sqrt().powi(k as i32*((k as i32 - n as i32)*2 + 1) + (n as i32 - 1) * n as i32);
+                let uk = ratio.sqrt().powi(k as i32*((k as i32 - n as i32)*2 + 1) + (n as i32 - 1) * n as i32);
                 if k % 2 == 0
                 {
                     uk
@@ -167,7 +156,7 @@ where
             let mut p_prod = Complex::<T>::one();
             bulks::once(Complex::<T>::one())
                 .chain(bulks::range([(); 1], len)
-                    .map(|k| w.powi(k as i32) - Complex::<T>::one())
+                    .map(|k| ratio.powi(k as i32) - Complex::<T>::one())
                 ).map(|p| {
                     let p_abs = p.norm();
                     p_sum._add_assign(Complex::from(p_abs).ln());
@@ -225,7 +214,7 @@ where
             .zip(c)
             .for_each(|(mut x, wk)| {
                 x.borrow_mut()._mul_assign(wk*ak);
-                ak._mul_assign(a);
+                ak._mul_assign(point);
             })
     }
 }
@@ -242,13 +231,13 @@ where
     x.resize(nfft, Zero::zero());
     let mut m = matmul_toeplitz_concat(c, r, nfft)
         .collect::<Vec<_>>();
-    x.dft_scaled(SpectrumScaling::Summed);
-    m.dft_scaled(SpectrumScaling::Summed);
+    x.dft::<Summed>();
+    m.dft::<Summed>();
     assert_eq!(x.len(), m.len());
     x.iter_mut()
         .zip(m)
         .for_each(|(x, m)| x._mul_assign(m));
-    x.idft_scaled(SpectrumScaling::Summed);
+    x.idft::<Summed>();
     x.resize(n, Zero::zero());
 }
 
@@ -303,7 +292,7 @@ mod test
     use num_complex::Complex;
     use num_traits::One;
 
-    use crate::{Czt, Dft, SpectrumScaling, czt::{matmul_toeplitz, poly2_product}, tests};
+    use crate::{Czt, Dft, czt::{matmul_toeplitz, poly2_product}, scaling::Summed, tests};
 
     #[test]
     fn plot_czt()
@@ -318,7 +307,7 @@ mod test
         let w = (0.0..TAU).linspace_array::<N>();
         let xf = core::array::from_fn::<_, K, _>(|i| {
             let mut xf = x.map(Complex::from);
-            xf.czt(Complex::ONE*2.0f64.powi(i as i32 + 1), Complex::cis(-TAU/N as f64));
+            xf.czt::<Summed>(Complex::ONE*2.0f64.powi(i as i32 + 1), Complex::cis(-TAU/N as f64));
             xf
         });
 
@@ -369,7 +358,7 @@ mod test
         let point = Complex::new(2.0, 0.0);
         let ratio = Complex::new(1.1, 0.1);
 
-        x.czt_scaled(point, ratio, SpectrumScaling::Summed);
+        x.czt::<Summed>(point, ratio);
         czt_direct_unscaled(&mut y, point, ratio);
 
         println!("{x:?}");
@@ -387,8 +376,8 @@ mod test
 
         let mut y1 = x;
         let mut y2 = x;
-        y1.dft();
-        y2.czt(point, rate);
+        y1.dft::<Summed>();
+        y2.czt::<Summed>(point, rate);
 
         println!("{y1:?}");
         println!("{y2:?}");
@@ -404,8 +393,8 @@ mod test
         let ratio = Complex::new(1.1, 0.1);
 
         let mut y = x;
-        y.czt(point, ratio);
-        y.iczt(point, ratio);
+        y.czt::<Summed>(point, ratio);
+        y.iczt::<Summed>(point, ratio);
 
         println!("{y:?}");
         assert!(tests::approx_eq(&x, &y, 1e-5))

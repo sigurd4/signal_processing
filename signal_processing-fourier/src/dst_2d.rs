@@ -1,65 +1,46 @@
 use ndarray::{ArrayBase, DataMut, Ix2};
 use num_complex::ComplexFloat;
-use num_traits::Inv;
 
 use crate::{Dst, SpectrumScaling};
 
 pub trait Dst2D
 {
-    fn dst_i_2d(&mut self)
-    {
-        self.dst_i_2d_scaled(SpectrumScaling::default());
-    }
-    fn dst_ii_2d(&mut self)
-    {
-        self.dst_ii_2d_scaled(SpectrumScaling::default());
-    }
-    fn dst_iii_2d(&mut self)
-    {
-        self.dst_iii_2d_scaled(SpectrumScaling::default());
-    }
-    fn dst_iv_2d(&mut self)
-    {
-        self.dst_iv_2d_scaled(SpectrumScaling::default());
-    }
+    fn dst_i_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dst_ii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dst_iii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dst_iv_2d<S>(&mut self)
+    where
+        S: SpectrumScaling;
 
-    fn idst_i_2d(&mut self)
+    fn idst_i_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idst_i_2d_scaled(SpectrumScaling::default());
+        self.dst_i_2d::<S::Inverse>();
     }
-    fn idst_ii_2d(&mut self)
+    fn idst_ii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idst_ii_2d_scaled(SpectrumScaling::default());
+        self.dst_iii_2d::<S::Inverse>();
     }
-    fn idst_iii_2d(&mut self)
+    fn idst_iii_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idst_iii_2d_scaled(SpectrumScaling::default());
+        self.dst_ii_2d::<S::Inverse>();
     }
-    fn idst_iv_2d(&mut self)
+    fn idst_iv_2d<S>(&mut self)
+    where
+        S: SpectrumScaling
     {
-        self.idst_iv_2d_scaled(SpectrumScaling::default());
-    }
-
-    fn dst_i_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn dst_ii_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn dst_iii_2d_scaled(&mut self, scaling: SpectrumScaling);
-    fn dst_iv_2d_scaled(&mut self, scaling: SpectrumScaling);
-
-    fn idst_i_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dst_i_2d_scaled(scaling.inv());
-    }
-    fn idst_ii_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dst_iii_2d_scaled(scaling.inv());
-    }
-    fn idst_iii_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dst_ii_2d_scaled(scaling.inv());
-    }
-    fn idst_iv_2d_scaled(&mut self, scaling: SpectrumScaling)
-    {
-        self.dst_iv_2d_scaled(scaling.inv());
+        self.dst_iv_2d::<S::Inverse>();
     }
 }
 impl<S, A> Dst2D for ArrayBase<S, Ix2, A>
@@ -67,48 +48,56 @@ where
     S: DataMut<Elem = A>,
     A: ComplexFloat + 'static
 {
-    fn dst_i_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dst_i_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_i_scaled(scaling);
+            row.dst_i::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_i_scaled(scaling);
+            column.dst_i::<SS>();
         }
     }
-    fn dst_ii_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dst_ii_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_ii_scaled(scaling);
+            row.dst_ii::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_ii_scaled(scaling);
+            column.dst_ii::<SS>();
         }
     }
-    fn dst_iii_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dst_iii_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_iii_scaled(scaling);
+            row.dst_iii::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_iii_scaled(scaling);
+            column.dst_iii::<SS>();
         }
     }
-    fn dst_iv_2d_scaled(&mut self, scaling: SpectrumScaling)
+    fn dst_iv_2d<SS>(&mut self)
+    where
+        SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_iv_scaled(scaling);
+            row.dst_iv::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_iv_scaled(scaling);
+            column.dst_iv::<SS>();
         }
     }
 }
@@ -120,7 +109,7 @@ mod test
 use image::{GenericImage, GenericImageView, Rgba};
 use ndarray::Array2;
 
-    use crate::Dst2D;
+    use crate::{Dst2D, scaling::Summed};
 
     #[test]
     fn it_works()
@@ -133,7 +122,7 @@ use ndarray::Array2;
             .collect_array();
 
         let mut b = ndarray::arr2(&a);
-        b.dst_i_2d();
+        b.dst_i_2d::<Summed>();
         
         println!("{b:?}");
     }
@@ -157,11 +146,11 @@ use ndarray::Array2;
         });
         
         println!("DST-II begin.");
-        r.dst_ii_2d();
+        r.dst_ii_2d::<Summed>();
         println!("DST-II done.");
-        g.dst_ii_2d();
+        g.dst_ii_2d::<Summed>();
         println!("DST-II done.");
-        b.dst_ii_2d();
+        b.dst_ii_2d::<Summed>();
         println!("DST-II done.");
 
         for i in 0..n
@@ -198,11 +187,11 @@ use ndarray::Array2;
         }
 
         println!("DST-III begin.");
-        r.idst_ii_2d();
+        r.idst_ii_2d::<Summed>();
         println!("DST-III done.");
-        g.idst_ii_2d();
+        g.idst_ii_2d::<Summed>();
         println!("DST-III done.");
-        b.idst_ii_2d();
+        b.idst_ii_2d::<Summed>();
 
         for i in 0..n
         {

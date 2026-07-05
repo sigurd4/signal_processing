@@ -1,6 +1,6 @@
 use core::{borrow::BorrowMut, f64::consts::FRAC_PI_2};
 
-use crate::{Dft, SpectrumScaling, Temp, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
+use crate::{Dft, Temp, scaling::Mean, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length::{self, LengthValue};
 use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
@@ -170,7 +170,7 @@ where
             y1._mul_assign(m);
             y2._mul_assign(-m.conj());
         });
-    scratch_space.idft_scaled(SpectrumScaling::Averaged);
+    scratch_space.idft::<Mean>();
     let (y1, y2) = (*scratch_space).bulk()
         .split_at(len);
     bulks::zip(y1, y2.rev())

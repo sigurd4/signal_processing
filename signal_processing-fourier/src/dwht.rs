@@ -2,7 +2,7 @@ use core::{borrow::BorrowMut, ops::{Add, Sub}};
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
-use num_traits::{Float, FloatConst, Inv};
+use num_traits::{Float, FloatConst};
 
 use crate::{Permute, SpectrumScaling, util::MulAssignSpec};
 
@@ -19,28 +19,16 @@ where
 {
     fn dwht_unscaled(&mut self, ordering: WhtOrdering);
 
-    fn dwht(&mut self, ordering: WhtOrdering)
+    fn dwht<S>(&mut self, ordering: WhtOrdering)
     where
-        T: Float + FloatConst
+        T: Float + FloatConst,
+        S: SpectrumScaling;
+    fn idwht<S>(&mut self, ordering: WhtOrdering)
+    where
+        T: Float + FloatConst,
+        S: SpectrumScaling
     {
-        self.dwht_scaled(ordering, SpectrumScaling::default());
-    }
-    fn idwht(&mut self, ordering: WhtOrdering)
-    where
-        T: Float + FloatConst
-    {
-        self.idwht_scaled(ordering, SpectrumScaling::default());
-    }
-
-    fn dwht_scaled(&mut self, ordering: WhtOrdering, scaling: SpectrumScaling)
-    where
-        T: Float + FloatConst;
-
-    fn idwht_scaled(&mut self, ordering: WhtOrdering, scaling: SpectrumScaling)
-    where
-        T: Float + FloatConst
-    {
-        self.dwht_scaled(ordering, scaling.inv())
+        self.dwht::<S::Inverse>(ordering);
     }
 }
 impl<B, T> Dwht<T> for B
@@ -94,18 +82,14 @@ where
         }
     }
 
-    fn dwht_scaled(&mut self, ordering: WhtOrdering, scaling: SpectrumScaling)
+    fn dwht<S>(&mut self, ordering: WhtOrdering)
     where
-        T: Float + FloatConst
+        T: Float + FloatConst,
+        S: SpectrumScaling
     {
         self.dwht_unscaled(ordering);
         let len = self.bulk_mut().len();
-        let power = match scaling
-        {
-            SpectrumScaling::Summed => len.ilog2() as i32 + 3,
-            SpectrumScaling::Balanced => len.ilog2() as i32,
-            SpectrumScaling::Averaged => len.ilog2() as i32 - 3
-        };
+        let power = len.ilog2() as i32 + S::wht_norm_exp();
         let scale = Float::powi(FloatConst::FRAC_1_SQRT_2(), power);
         self.bulk_mut()
             .for_each(|mut x| x.borrow_mut()._mul_assign(scale));
@@ -115,7 +99,7 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{Dwht, SpectrumScaling, WhtOrdering, tests};
+    use crate::{Dwht, SpectrumScaling, WhtOrdering, scaling::{Mean, Orthogonal, Summed}, tests};
 
     #[test]
     fn test_dwht()
@@ -123,60 +107,37 @@ mod test
         let x = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
 
         let mut xf = x;
-        xf.dwht(WhtOrdering::Sequency);
+        xf.dwht::<Summed>(WhtOrdering::Sequency);
         
         println!("{:?}", xf);
     }
 
-    #[test]
-    fn identity()
+    fn identity<S>()
+    where
+        S: SpectrumScaling
     {
         let a = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
 
         let mut b = a;
-        b.dwht(WhtOrdering::Sequency);
-        b.idwht(WhtOrdering::Sequency);
+        b.dwht::<S>(WhtOrdering::Sequency);
+        b.idwht::<S>(WhtOrdering::Sequency);
         
         println!("{:?}", b);
         assert!(tests::approx_eq(&a, &b, 1e-5))
     }
-
     #[test]
     fn identity_summed()
     {
-        let a = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
-
-        let mut b = a;
-        b.dwht_scaled(WhtOrdering::Sequency, SpectrumScaling::Summed);
-        b.idwht_scaled(WhtOrdering::Sequency, SpectrumScaling::Summed);
-        
-        println!("{:?}", b);
-        assert!(tests::approx_eq(&a, &b, 1e-5))
+        identity::<Summed>();
     }
-
     #[test]
-    fn identity_balanced()
+    fn identity_orthogonal()
     {
-        let a = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
-
-        let mut b = a;
-        b.dwht_scaled(WhtOrdering::Sequency, SpectrumScaling::Balanced);
-        b.idwht_scaled(WhtOrdering::Sequency, SpectrumScaling::Balanced);
-        
-        println!("{:?}", b);
-        assert!(tests::approx_eq(&a, &b, 1e-5))
+        identity::<Orthogonal>();
     }
-
     #[test]
-    fn identity_averaged()
+    fn identity_mean()
     {
-        let a = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
-
-        let mut b = a;
-        b.dwht_scaled(WhtOrdering::Sequency, SpectrumScaling::Averaged);
-        b.idwht_scaled(WhtOrdering::Sequency, SpectrumScaling::Averaged);
-        
-        println!("{:?}", b);
-        assert!(tests::approx_eq(&a, &b, 1e-5))
+        identity::<Mean>();
     }
 }

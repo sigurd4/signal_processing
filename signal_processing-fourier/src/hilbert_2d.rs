@@ -1,7 +1,7 @@
 use ndarray::{ArrayBase, DataMut, Ix2};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::{Dft2D, util::{IntoComplex, MulAssignSpec, TruncateIm}};
+use crate::{Dft2D, scaling::Summed, util::{IntoComplex, MulAssignSpec, TruncateIm}};
 
 pub trait Hilbert2D
 {
@@ -17,7 +17,7 @@ where
         let (n, m) = self.dim();
         let mut image = self.map(|v| v.into_complex());
 
-        image.dft_2d();
+        image.dft_2d::<Summed>();
 
         let mut rows = image.rows_mut()
             .into_iter()
@@ -47,7 +47,7 @@ where
             }
         }
 
-        image.idft_2d();
+        image.idft_2d::<Summed>();
 
         self.iter_mut()
             .zip(image)
