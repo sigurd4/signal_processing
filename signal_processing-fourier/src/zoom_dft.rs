@@ -11,17 +11,21 @@ pub trait ZoomDft<T>: Czt<T>
 where
     T: Float + FloatConst
 {
+    #[doc(alias = "zoom_fft")]
     fn zoom_dft(&mut self, angle: Range<T>)
     {
         self.zoom_dft_scaled(angle, SpectrumScaling::default());
     }
 
+    #[doc(alias = "zoom_ifft")]
     fn zoom_idft(&mut self, angle: Range<T>)
     {
         self.zoom_idft_scaled(angle, SpectrumScaling::default());
     }
 
+    #[doc(alias = "zoom_fft_scaled")]
     fn zoom_dft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling);
+    #[doc(alias = "zoom_ifft_scaled")]
     fn zoom_idft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling);
 }
 impl<B, T> ZoomDft<T> for B

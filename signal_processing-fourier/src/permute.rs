@@ -7,14 +7,55 @@ use crate::util;
 
 pub const trait Permute<T>
 {
+    /// Performs the digit-reverse permutation with any radix. Length must be a power of the radix.
+    /// 
+    /// # Example
+    /// 
+    /// ```rust
+    /// use slice_ops::ops::*;
+    /// 
+    /// let mut arr = [0b000, 0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111];
+    /// 
+    /// arr.digit_rev_permutation(2);
+    /// 
+    /// assert_eq!(arr, [0b000, 0b100, 0b010, 0b110, 0b001, 0b101, 0b011, 0b111])
+    /// ```
     fn digit_rev_permute<R>(&mut self, radix: R)
     where
         R: LengthValue;
 
+    /// Performs the bit-reverse permutation. Length must be a power of 2.
+    /// 
+    /// # Example
+    /// 
+    /// ```rust
+    /// use slice_ops::ops::*;
+    /// 
+    /// let mut arr = [0b000, 0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111];
+    /// 
+    /// arr.bit_rev_permutation();
+    /// 
+    /// assert_eq!(arr, [0b000, 0b100, 0b010, 0b110, 0b001, 0b101, 0b011, 0b111])
+    /// ```
     fn bit_rev_permute(&mut self)
     {
         self.digit_rev_permute([(); 2])
     }
+
+    /// Performs the grey code permutation. Length must be a power of 2.
+    /// 
+    /// # Example
+    /// 
+    /// ```rust
+    /// use slice_ops::ops::*;
+    /// 
+    /// let mut arr = [0b000, 0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111];
+    /// 
+    /// arr.as_mut_slice().grey_code_permutation();
+    /// 
+    /// assert_eq!(arr, [0b000, 0b001, 0b011, 0b010, 0b110, 0b111, 0b101, 0b100])
+    /// ```
+    fn grey_code_permute(&mut self);
 }
 
 const impl<B, T> Permute<T> for B
@@ -59,6 +100,36 @@ where
             i += 1;
         }
     }
+ 
+    fn grey_code_permute(&mut self)
+    {
+        let bulk = self.bulk_mut();
+        let len = bulk.length();
+        core::mem::drop(bulk);
+
+        if length::value::le(len, [(); 2])
+        {
+            return;
+        }
+        assert!(length::value::len(len).is_power_of_two(), "Length must be a power of two.");
+
+        let mut i = 2;
+        while length::value::lt(i, len)
+        {
+            let mut j = i ^ (i >> 1);
+            while j < i
+            {
+                j = j ^ (j >> 1);
+            }
+            if j != i
+            {
+                self.bulk_mut()
+                    .swap(i, j);
+            }
+            i += 1;
+        }
+    }
+
 }
 
 #[cfg(test)]

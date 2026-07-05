@@ -28,6 +28,7 @@ moddef::moddef!(
         hilbert_2d for cfg(feature = "ndarray"),
         hilbert,
         dtft,
+        dwht,
         zoom_dft
     },
     mod {
