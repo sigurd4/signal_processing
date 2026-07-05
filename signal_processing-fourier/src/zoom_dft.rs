@@ -13,12 +13,12 @@ where
 {
     fn zoom_dft(&mut self, angle: Range<T>)
     {
-        self.zoom_dft_scaled(angle, SpectrumScaling::Balanced);
+        self.zoom_dft_scaled(angle, SpectrumScaling::default());
     }
 
     fn zoom_idft(&mut self, angle: Range<T>)
     {
-        self.zoom_idft_scaled(angle, SpectrumScaling::Balanced);
+        self.zoom_idft_scaled(angle, SpectrumScaling::default());
     }
 
     fn zoom_dft_scaled(&mut self, angle: Range<T>, scaling: SpectrumScaling);

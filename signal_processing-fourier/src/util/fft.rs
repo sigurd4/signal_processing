@@ -4,63 +4,65 @@ use std::{f64::consts::TAU};
 use array_trait::length::{self, LengthValue};
 use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
 use num_complex::Complex;
-use num_traits::{Float, NumCast, One, Zero};
+use num_traits::{Float, FloatConst, NumCast, One, Zero};
 
-use crate::{permute::Permute, temp, util::{self, MulAssignSpec, AddAssignSpec}};
+use crate::{Temp, util::{self, AddAssignSpec, MulAssignSpec}};
 
-pub fn fft_unscaled<B, T, const I: bool>(sequence: &mut B, mut temp: Option<&mut [Complex<T>]>)
+pub fn fft_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>)
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().len();
-    if len <= 1
+    let len = temp.data_length();
+    if length::value::le(len, [(); 1])
     {
         return;
     }
     if !(
-        fft_radix2_unscaled::<_, _, I>(sequence, &mut temp)
-        || fft_radix3_unscaled::<_, _, I>(sequence, &mut temp)
-        || fft_radix5_unscaled::<_, _, I>(sequence, &mut temp)
-        || fft_radix7_unscaled::<_, _, I>(sequence, &mut temp)
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 11])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 13])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 17])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 19])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 23])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 29])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 31])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 37])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 41])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 43])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 47])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 53])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 59])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 61])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 67])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 71])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 73])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 79])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 83])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 89])
-        || fft_radix_p_unscaled::<_, _, _, I>(sequence, &mut temp, [(); 97])
-        || fft_radix_n_sqrt_unscaled::<_, _, I>(sequence, &mut temp)
+        fft_radix2_unscaled::<_, _, I>(temp)
+        || fft_radix3_unscaled::<_, _, I>(temp)
+        || fft_radix5_unscaled::<_, _, I>(temp)
+        || fft_radix7_unscaled::<_, _, I>(temp)
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 11])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 13])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 17])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 19])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 23])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 29])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 31])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 37])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 41])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 43])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 47])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 53])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 59])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 61])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 67])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 71])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 73])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 79])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 83])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 89])
+        || fft_radix_p_unscaled::<_, _, _, I>(temp, [(); 97])
+        || fft_radix_n_sqrt_unscaled::<_, _, I>(temp)
     )
     {
-        dft_unscaled::<_, _, I>(sequence, &mut temp)
+        dft_unscaled::<_, _, I>(temp)
     }
 }
 
-pub fn partial_fft_unscaled<B, T, const I: bool, M>(sequence: &mut B, temp: &mut [Complex<T>], m: M)
+pub fn partial_fft_unscaled<B, T, const I: bool, M>(temp: &mut Temp<B, Complex<T>>, m: M)
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static,
+    T: Float + FloatConst + 'static,
     M: LengthValue
 {
     let mut i = 0;
 
+    let len = temp.data_length();
+    let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
     for (k, ()) in bulks::repeat_n((), m)
         .enumerate()
     {
@@ -68,58 +70,29 @@ where
             .skip(k)
             .step_by(m)
         {
-            temp[i] = *x.borrow();
+            scratch_space[i] = *x.borrow();
             i += 1;
         }
     }
 
-    let len = sequence.bulk_mut().length();
-    let n = length::value::div(len, length::value::max(m, [(); 1]));
-    let r = length::value::rem(len, length::value::max(m, [(); 1]));
-
-    let mut buffer = util::recurse_buffer(sequence);
-    temp!(buffer for len);
-
-    let mut iter = temp.bulk_mut()
-        .zip(buffer)
-        .step_by(n)
-        .into_iter();
-    
-    for (temp, bulk) in iter.by_ref()
-        .take(length::value::len(m))
-    {
-        unsafe {
-            fft_unscaled::<[_], T, I>(
-                core::slice::from_raw_parts_mut(temp, length::value::len(n)),
-                Some(core::slice::from_raw_parts_mut(bulk, length::value::len(n)))
-            )
-        }
-    }
-    if length::value::gt(r, [(); 0]) && let Some((temp, bulk)) = iter.next()
-    {
-        unsafe {
-            fft_unscaled::<[_], T, I>(
-                core::slice::from_raw_parts_mut(temp, length::value::len(r)),
-                Some(core::slice::from_raw_parts_mut(bulk, length::value::len(r)))
-            )
-        }
-    }
+    temp.recurse(|mut temp| fft_unscaled::<[Complex<T>], T, I>(&mut temp), m);
 }
 
 
-pub fn fft_radix2_unscaled<T, B, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>) -> bool
+pub fn fft_radix2_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().length();
+    let len = temp.data_length();
     if length::value::eq(length::value::rem(len, [(); 2]), [(); 0])
     {
         if util::is_power_of(len, [(); 2])
         {
             // In-place FFT
 
+            let mut sequence = temp.data();
             sequence.bit_rev_permute();
             
             for s in 0..length::value::len(len).ilog2()
@@ -152,11 +125,11 @@ where
         }
         // Recursive FFT
 
-        temp!(temp for len);
-
         let ldiv = length::value::len(len)/2;
-        partial_fft_unscaled::<_, _, I, _>(sequence, temp, 2);
-        let mut x = temp.chunks(ldiv);
+        partial_fft_unscaled::<_, _, I, _>(temp, 2);
+
+        let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
+        let mut x = scratch_space.chunks(ldiv);
         let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
             .collect_nearest();
 
@@ -185,13 +158,13 @@ where
     false
 }
 
-pub fn fft_radix3_unscaled<T, B, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>) -> bool
+pub fn fft_radix3_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().length();
+    let len = temp.data_length();
 
     const P: usize = 3;
 
@@ -204,6 +177,7 @@ where
         {
             // In-place FFT
 
+            let mut sequence = temp.data();
             sequence.digit_rev_permute([(); P]);
 
             let mut m = P;
@@ -240,11 +214,11 @@ where
         }
         // Recursive FFT
 
-        temp!(temp for len);
-
         let ldiv = length::value::len(len)/P;
-        partial_fft_unscaled::<_, _, I, _>(sequence, temp, P);
-        let mut x = temp.chunks(ldiv);
+        partial_fft_unscaled::<_, _, I, _>(temp, P);
+
+        let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
+        let mut x = scratch_space.chunks(ldiv);
         let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); P])
             .collect_nearest();
 
@@ -278,13 +252,13 @@ where
     false
 }
 
-pub fn fft_radix5_unscaled<T, B, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>) -> bool
+pub fn fft_radix5_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().length();
+    let len = temp.data_length();
 
     const P: usize = 5;
 
@@ -299,6 +273,7 @@ where
         {
             // In-place FFT
 
+            let mut sequence = temp.data();
             sequence.digit_rev_permute([(); P]);
 
             let mut m = P;
@@ -339,11 +314,11 @@ where
         }
         // Recursive FFT
 
-        temp!(temp for len);
-
         let ldiv = length::value::len(len)/P;
-        partial_fft_unscaled::<_, _, I, _>(sequence, temp, P);
-        let mut x = temp.chunks(ldiv);
+        partial_fft_unscaled::<_, _, I, _>(temp, P);
+
+        let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
+        let mut x = scratch_space.chunks(ldiv);
         let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); P])
             .collect_nearest();
 
@@ -384,13 +359,13 @@ where
     false
 }
 
-pub fn fft_radix7_unscaled<T, B, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>) -> bool
+pub fn fft_radix7_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().length();
+    let len = temp.data_length();
 
     const P: usize = 7;
 
@@ -407,6 +382,7 @@ where
         {
             // In-place FFT
 
+            let mut sequence = temp.data();
             sequence.digit_rev_permute([(); P]);
 
             let mut m = P;
@@ -451,11 +427,11 @@ where
         }
         // Recursive FFT
 
-        temp!(temp for len);
-
         let ldiv = length::value::len(len)/P;
-        partial_fft_unscaled::<_, _, I, _>(&mut *sequence, temp, P);
-        let mut x = temp.chunks(ldiv);
+        partial_fft_unscaled::<_, _, I, _>(temp, P);
+
+        let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
+        let mut x = scratch_space.chunks(ldiv);
         let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); P])
             .collect_nearest();
 
@@ -502,16 +478,16 @@ where
     false
 }
 
-pub fn fft_radix_p_unscaled<T, B, P, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>, p: P) -> bool
+pub fn fft_radix_p_unscaled<B, T, P, const I: bool>(temp: &mut Temp<B, Complex<T>>, p: P) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    P: LengthValue,
-    T: Float + 'static
+    T: Float + FloatConst + 'static,
+    P: LengthValue
 {
     assert!(length::value::ne(p, [(); 0]));
 
-    let len = sequence.bulk_mut().length();
+    let len = temp.data_length();
     if length::value::eq(length::value::rem(len, length::value::max(p, [(); 1])), [(); 0])
     {
         let pf = length::value::len(p) as f64;
@@ -529,6 +505,7 @@ where
         {
             // In-place FFT
 
+            let mut sequence = temp.data();
             sequence.digit_rev_permute(p);
 
             let mut x = bulks::repeat_n_with(|| core::ptr::null_mut::<Complex<T>>(), p)
@@ -597,11 +574,11 @@ where
         }
         // Recursive FFT
 
-        temp!(temp for len);
+        partial_fft_unscaled::<_, _, I, _>(temp, p);
 
-        partial_fft_unscaled::<_, _, I, _>(sequence, temp, p);
+        let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
         let m = length::value::div(len, length::value::max(p, [(); 1]));
-        let x: Vec<_> = temp.chunks(length::value::len(m)).collect();
+        let x: Vec<_> = scratch_space.chunks(length::value::len(m)).collect();
 
         let wn = Complex::cis(<T as NumCast>::from(
             if I
@@ -645,32 +622,29 @@ where
     false
 }
 
-pub fn fft_radix_n_sqrt_unscaled<B, T, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>) -> bool
+pub fn fft_radix_n_sqrt_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().length();
-    let p = {
-        util::radix(len)
-    };
+    let len = temp.data_length();
+    let p = util::radix(len);
     if let Some(p) = p && length::value::ne(p, [(); 0])
     {
-        return fft_radix_p_unscaled::<_, _, _, I>(sequence, temp, p)
+        return fft_radix_p_unscaled::<_, _, _, I>(temp, p)
     }
     false
 }
 
-pub fn dft_unscaled<B, T, const I: bool>(sequence: &mut B, temp: &mut Option<&mut [Complex<T>]>)
+pub fn dft_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>)
 where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
-    T: Float + 'static
+    T: Float + FloatConst + 'static
 {
-    let len = sequence.bulk_mut().length();
-
-    temp!(temp for len);
+    let len = temp.data_length();
+    let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
 
     let wn = Complex::cis(<T as NumCast>::from(
         if I
@@ -685,13 +659,13 @@ where
     let mut wnk = Complex::one();
 
     sequence.bulk_mut()
-        .zip(temp.borrow_mut())
+        .zip(scratch_space.borrow_mut())
         .for_each(|(mut src, dst)| { *dst = core::mem::replace(src.borrow_mut(), Zero::zero()); });
         
     sequence.bulk_mut()
         .for_each(|mut y| {
             let mut wnki = Complex::one();
-            (*temp).bulk()
+            (*scratch_space).bulk()
                 .for_each(|x| {
                     y.borrow_mut()._add_assign(*x*wnki);
                     wnki._mul_assign(wnk);

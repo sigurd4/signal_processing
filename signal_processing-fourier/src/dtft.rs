@@ -7,22 +7,26 @@ use crate::SpectrumScaling;
 pub trait Dtft: IntoIterator<Item: ComplexFloat>
 {
     /// Discrete-time Fourier transform
-    fn dtft(self, omega: <Self::Item as ComplexFloat>::Real) -> Complex<<Self::Item as ComplexFloat>::Real>;
+    fn dtft(self, omega: <Self::Item as ComplexFloat>::Real) -> Complex<<Self::Item as ComplexFloat>::Real>
+    where
+        Self: Sized
+    {
+        self.dtft_scaled(omega, SpectrumScaling::default())
+    }
 
-    fn dtft_scaled(self, omega: <Self::Item as ComplexFloat>::Real, scaling: SpectrumScaling) -> Complex<<Self::Item as ComplexFloat>::Real>;
+    fn dtft_scaled(self, omega: <Self::Item as ComplexFloat>::Real, scaling: SpectrumScaling) -> Complex<<Self::Item as ComplexFloat>::Real>
+    where
+        Self: Sized;
 }
 
 impl<I, T> Dtft for I
 where
-    I: IntoIterator<Item = T>,
+    I: IntoIterator<Item = T> + ?Sized,
     T: ComplexFloat
 {
-    fn dtft(self, omega: <Self::Item as ComplexFloat>::Real) -> Complex<<Self::Item as ComplexFloat>::Real>
-    {
-        self.dtft_scaled(omega, SpectrumScaling::Balanced)
-    }
-
     fn dtft_scaled(self, omega: T::Real, scaling: SpectrumScaling) -> Complex<T::Real>
+    where
+        Self: Sized
     {
         let mut y = Complex::zero();
         let z1 = Complex::cis(-omega);

@@ -2,8 +2,8 @@ use core::borrow::{Borrow, BorrowMut};
 
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
-use num_traits::{Float, FloatConst};
-use crate::{Dft, Permute, util::TruncateIm};
+use num_traits::{Float, FloatConst, Inv};
+use crate::{Dft, Permute, SpectrumScaling, util::TruncateIm};
 
 /// Discrete Hartley transform
 pub trait Dht<T>: Permute<T>
@@ -11,7 +11,20 @@ where
     T: ComplexFloat
 {
     /// Discrete Hartley transform
-    fn dht(&mut self);
+    fn dht(&mut self)
+    {
+        self.dht_scaled(SpectrumScaling::default())
+    }
+    fn idht(&mut self)
+    {
+        self.idht_scaled(SpectrumScaling::default())
+    }
+
+    fn dht_scaled(&mut self, scaling: SpectrumScaling);
+    fn idht_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dht_scaled(scaling.inv());
+    }
 }
 impl<B, T> Dht<T> for B
 where
@@ -19,12 +32,12 @@ where
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn dht(&mut self)
+    fn dht_scaled(&mut self, scaling: SpectrumScaling)
     {
         let mut y = (*self).bulk_mut()
             .map(|x| Complex { re: x.borrow().re(), im: x.borrow().im() })
             .collect::<Vec<_>, _>();
-        y.dft();
+        y.dft_scaled(scaling);
 
         for (y, mut x) in y.into_iter()
             .zip(self.bulk_mut())
@@ -73,7 +86,7 @@ mod test
 
         let mut b = a;
         b.dht();
-        b.dht();
+        b.idht();
 
         assert!(tests::approx_eq(&a, &b, 1e-5))
     }

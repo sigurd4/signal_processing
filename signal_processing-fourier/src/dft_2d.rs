@@ -2,40 +2,47 @@ use ndarray::{ArrayBase, DataMut, Ix2};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst};
 
-use crate::Dft;
+use crate::{Dft, SpectrumScaling};
 
 pub trait Dft2D
 {
-    #[doc(alias = "fft_2d")]
-    fn dft_2d(&mut self);
-    #[doc(alias = "ifft_2d")]
-    fn idft_2d(&mut self);
+    fn dft_2d(&mut self)
+    {
+        self.dft_2d_scaled(SpectrumScaling::default());
+    }
+    fn idft_2d(&mut self)
+    {
+        self.idft_2d_scaled(SpectrumScaling::default());
+    }
+
+    fn dft_2d_scaled(&mut self, scaling: SpectrumScaling);
+    fn idft_2d_scaled(&mut self, scaling: SpectrumScaling);
 }
 impl<S, T> Dft2D for ArrayBase<S, Ix2>
 where
     S: DataMut<Elem = Complex<T>>,
     T: Float + FloatConst + 'static
 {
-    fn dft_2d(&mut self)
+    fn dft_2d_scaled(&mut self, scaling: SpectrumScaling)
     {
         for mut row in self.rows_mut()
         {
-            row.dft();
+            row.dft_scaled(scaling);
         }
         for mut column in self.columns_mut()
         {
-            column.dft();
+            column.dft_scaled(scaling);
         }
     }
-    fn idft_2d(&mut self)
+    fn idft_2d_scaled(&mut self, scaling: SpectrumScaling)
     {
         for mut row in self.rows_mut()
         {
-            row.idft();
+            row.idft_scaled(scaling);
         }
         for mut column in self.columns_mut()
         {
-            column.idft();
+            column.idft_scaled(scaling);
         }
     }
 }
@@ -44,10 +51,10 @@ where
 mod test
 {
     use bulks::{Bulk, IntoBulk};
-use image::{GenericImage, GenericImageView, Rgba};
-use ndarray::Array2;
-use num_complex::Complex;
-use num_traits::Zero;
+    use image::{GenericImage, GenericImageView, Rgba};
+    use ndarray::Array2;
+    use num_complex::Complex;
+    use num_traits::Zero;
 
     use crate::Dft2D;
 

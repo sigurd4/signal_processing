@@ -3,11 +3,12 @@ use core::borrow::BorrowMut;
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst, Inv};
-use crate::{Permute, util::{DivAssignSpec, fft}};
+use crate::{Permute, Temp, util::{DivAssignSpec, fft}};
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, Default)]
 pub enum SpectrumScaling
 {
+    #[default]
     Summed,
     Balanced,
     Averaged
@@ -35,12 +36,12 @@ where
     #[doc(alias = "fft")]
     fn dft(&mut self)
     {
-        self.dft_scaled(SpectrumScaling::Balanced);
+        self.dft_scaled(SpectrumScaling::default());
     }
     #[doc(alias = "ifft")]
     fn idft(&mut self)
     {
-        self.idft_scaled(SpectrumScaling::Balanced);
+        self.idft_scaled(SpectrumScaling::default());
     }
 
     #[doc(alias = "fft_scaled")]
@@ -57,7 +58,7 @@ where
 {
     fn dft_scaled(&mut self, scaling: SpectrumScaling)
     {
-        fft::fft_unscaled::<_, _, false>(self, None);
+        fft::fft_unscaled::<_, _, false>(&mut Temp::new(self));
 
         let bulk = self.bulk_mut();
         if let Some(norm) = match scaling
@@ -73,7 +74,7 @@ where
     
     fn idft_scaled(&mut self, scaling: SpectrumScaling)
     {
-        fft::fft_unscaled::<_, _, true>(self, None);
+        fft::fft_unscaled::<_, _, true>(&mut Temp::new(self));
 
         let bulk = self.bulk_mut();
         if let Some(norm) = match scaling
@@ -97,7 +98,7 @@ mod test
     use linspace::Linspace;
     use num_complex::Complex;
 
-    use crate::{Dft, SpectrumScaling, tests, util};
+    use crate::{Dft, SpectrumScaling, Temp, tests, util};
 
     #[test]
     fn plot_dft()
@@ -145,7 +146,7 @@ mod test
 
         fn dft_direct_unscaled(x: &mut [Complex<f64>])
         {
-            util::fft::dft_unscaled::<[_], f64, false>(x, &mut None);
+            util::fft::dft_unscaled::<[_], f64, false>(&mut Temp::new(x));
         }
         fn dft_direct(x: &mut [Complex<f64>])
         {
@@ -168,7 +169,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.dft();
+        b.dft_scaled(SpectrumScaling::Balanced);
         dft_direct(&mut c);
 
         println!("{b:?}");
@@ -187,7 +188,7 @@ mod test
 
         fn idft_direct_unscaled(x: &mut [Complex<f64>])
         {
-            util::fft::dft_unscaled::<[_], f64, true>(x, &mut None);
+            util::fft::dft_unscaled::<[_], f64, true>(&mut Temp::new(x));
         }
         fn idft_direct(x: &mut [Complex<f64>])
         {
@@ -201,7 +202,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.idft();
+        b.idft_scaled(SpectrumScaling::Balanced);
         idft_direct(&mut c);
 
         println!("{b:?}");

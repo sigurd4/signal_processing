@@ -33,7 +33,7 @@ where
     /// The DFT follows the unit-circle in the z-domain, while the chirp-z-transform follows a configurable chirp-curve.
     fn czt(&mut self, point: Complex<T>, ratio: Complex<T>)
     {
-        self.czt_scaled(point, ratio, SpectrumScaling::Balanced);
+        self.czt_scaled(point, ratio, SpectrumScaling::default());
     }
 
     /// The inverse chirp z-transform.
@@ -48,7 +48,7 @@ where
     /// The IDFT is therefore a subset of the inverse chirp-z-transform. Using [idft()](crate::Dft::idft) should be preferred in that case.
     fn iczt(&mut self, point: Complex<T>, ratio: Complex<T>)
     {
-        self.iczt_scaled(point, ratio, SpectrumScaling::Balanced);
+        self.iczt_scaled(point, ratio, SpectrumScaling::default());
     }
 
     fn czt_scaled(&mut self, point: Complex<T>, ratio: Complex<T>, scaling: SpectrumScaling);

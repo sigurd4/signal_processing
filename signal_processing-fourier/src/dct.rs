@@ -3,8 +3,8 @@ use core::borrow::BorrowMut;
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::ComplexFloat;
-use num_traits::{Float, FloatConst, NumCast, One};
-use crate::{Permute, SpectrumScaling, util::{RealDiv, RealMul, fct_i, fct_ii, fct_iii, fct_iv}};
+use num_traits::{Float, FloatConst, Inv, NumCast, One};
+use crate::{Permute, SpectrumScaling, Temp, util::{RealDiv, RealMul, fct_i, fct_ii, fct_iii, fct_iv}};
 
 /// # Discrete cosine-transform
 /// 
@@ -36,40 +36,69 @@ where
     /// The type I discrete cosine-transform.
     /// 
     /// The DCT I is its own inverse (assuming balanced scaling).
-    #[doc(alias = "idct_i")]
     fn dct_i(&mut self)
     {
-        self.dct_i_scaled(SpectrumScaling::Balanced);
+        self.dct_i_scaled(SpectrumScaling::default());
+    }
+    fn idct_i(&mut self)
+    {
+        self.idct_i_scaled(SpectrumScaling::default());
     }
     /// The type II discrete cosine-transform.
     /// 
     /// The DCT III is its inverse (assuming balanced scaling).
-    #[doc(alias = "idct_iii")]
     fn dct_ii(&mut self)
     {
-        self.dct_ii_scaled(SpectrumScaling::Balanced);
+        self.dct_ii_scaled(SpectrumScaling::default());
+    }
+    fn idct_ii(&mut self)
+    {
+        self.idct_ii_scaled(SpectrumScaling::default());
     }
     /// The type III discrete cosine-transform.
     /// 
     /// The DCT II is its inverse (assuming balanced scaling).
-    #[doc(alias = "idct_ii")]
     fn dct_iii(&mut self)
     {
-        self.dct_iii_scaled(SpectrumScaling::Balanced);
+        self.dct_iii_scaled(SpectrumScaling::default());
+    }
+    fn idct_iii(&mut self)
+    {
+        self.idct_iii_scaled(SpectrumScaling::default());
     }
     /// The type IV discrete cosine-transform.
     /// 
     /// The DCT IV is its own inverse (assuming balanced scaling).
-    #[doc(alias = "idct_iv")]
     fn dct_iv(&mut self)
     {
-        self.dct_iv_scaled(SpectrumScaling::Balanced);
+        self.dct_iv_scaled(SpectrumScaling::default());
+    }
+    fn idct_iv(&mut self)
+    {
+        self.idct_iv_scaled(SpectrumScaling::default());
     }
 
     fn dct_i_scaled(&mut self, scaling: SpectrumScaling);
     fn dct_ii_scaled(&mut self, scaling: SpectrumScaling);
     fn dct_iii_scaled(&mut self, scaling: SpectrumScaling);
     fn dct_iv_scaled(&mut self, scaling: SpectrumScaling);
+
+    fn idct_i_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_i_scaled(scaling.inv());
+    }
+    fn idct_ii_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_iii_scaled(scaling.inv());
+    }
+    fn idct_iii_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_ii_scaled(scaling.inv());
+    }
+    fn idct_iv_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_iv_scaled(scaling.inv());
+    }
 }
 impl<B, T> Dct<T> for B
 where
@@ -94,7 +123,7 @@ where
                 .for_each(|(x, mut y)| *y.borrow_mut() = x._real_mul(sqrt_2));
         }
 
-        fct_i::fct_i_unscaled(self, None);
+        fct_i::fct_i_unscaled(&mut Temp::new(self));
 
         if matches!(scaling, SpectrumScaling::Balanced)
         {
@@ -123,7 +152,7 @@ where
         let one = T::Real::one();
         let two = one + one;
 
-        fct_ii::fct_ii_unscaled(self, None);
+        fct_ii::fct_ii_unscaled(&mut Temp::new(self));
 
         if matches!(scaling, SpectrumScaling::Balanced)
         {
@@ -167,7 +196,7 @@ where
                 .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(scale));
         }
 
-        fct_iii::fct_iii_unscaled(self, None);
+        fct_iii::fct_iii_unscaled(&mut Temp::new(self));
         
         if let Some(scale) = match scaling
         {
@@ -188,7 +217,7 @@ where
         let one = T::Real::one();
         let two = one + one;
 
-        fct_iv::fct_iv_unscaled(self, None);
+        fct_iv::fct_iv_unscaled(&mut Temp::new(self));
         
         if let Some(scale) = match scaling
         {
@@ -245,28 +274,28 @@ mod test
 
         let mut b = a;
         b.dct_i();
-        b.dct_i();
+        b.idct_i();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
 
         let mut b = a;
         b.dct_ii();
-        b.dct_iii();
+        b.idct_ii();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
 
         let mut b = a;
         b.dct_iii();
-        b.dct_ii();
+        b.idct_iii();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
 
         let mut b = a;
         b.dct_iv();
-        b.dct_iv();
+        b.idct_iv();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
@@ -347,6 +376,43 @@ mod test
     }
 
     #[test]
+    fn identities_balanced()
+    {
+        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
+            .into_bulk()
+            .map(|x| x as f32)
+            .collect_array();
+
+        let mut b = a;
+        b.dct_i_scaled(SpectrumScaling::Balanced);
+        b.dct_i_scaled(SpectrumScaling::Balanced);
+
+        println!("{b:?}");
+        assert!(tests::approx_eq(&a, &b, 1e-5));
+
+        let mut b = a;
+        b.dct_ii_scaled(SpectrumScaling::Balanced);
+        b.dct_iii_scaled(SpectrumScaling::Balanced);
+
+        println!("{b:?}");
+        assert!(tests::approx_eq(&a, &b, 1e-5));
+
+        let mut b = a;
+        b.dct_iii_scaled(SpectrumScaling::Balanced);
+        b.dct_ii_scaled(SpectrumScaling::Balanced);
+
+        println!("{b:?}");
+        assert!(tests::approx_eq(&a, &b, 1e-5));
+
+        let mut b = a;
+        b.dct_iv_scaled(SpectrumScaling::Balanced);
+        b.dct_iv_scaled(SpectrumScaling::Balanced);
+
+        println!("{b:?}");
+        assert!(tests::approx_eq(&a, &b, 1e-5));
+    }
+
+    #[test]
     fn test_dct_i()
     {
         let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
@@ -405,7 +471,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.dct_i();
+        b.dct_i_scaled(SpectrumScaling::Balanced);
         dct_i_direct(&mut c);
 
         println!("{b:?}");
@@ -459,7 +525,7 @@ mod test
         
         let mut b = a;
         let mut c = a;
-        b.dct_ii();
+        b.dct_ii_scaled(SpectrumScaling::Balanced);
         dct_ii_direct(&mut c);
 
         println!("{b:?}");
@@ -515,7 +581,7 @@ mod test
         
         let mut b = a;
         let mut c = a;
-        b.dct_iii();
+        b.dct_iii_scaled(SpectrumScaling::Balanced);
         dct_iii_direct(&mut c);
 
         println!("{b:?}");
@@ -568,7 +634,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.dct_iv();
+        b.dct_iv_scaled(SpectrumScaling::Balanced);
         dct_iv_direct(&mut c);
 
         println!("{b:?}");

@@ -1,69 +1,117 @@
 use ndarray::{ArrayBase, DataMut, Ix2};
 use num_complex::ComplexFloat;
+use num_traits::Inv;
 
-use crate::Dct;
+use crate::{Dct, SpectrumScaling};
 
 /// # 2D discrete cosine-transform
 /// 
 /// The discrete cosine-transform is the real-valued fourier transform of the even extension of a sequence.
 pub trait Dct2D
 {
-    #[doc(alias = "idct_iv_2d")]
-    fn dct_i_2d(&mut self);
-    #[doc(alias = "idct_iii_2d")]
-    fn dct_ii_2d(&mut self);
-    #[doc(alias = "idct_ii_2d")]
-    fn dct_iii_2d(&mut self);
-    #[doc(alias = "idct_i_2d")]
-    fn dct_iv_2d(&mut self);
+    fn dct_i_2d(&mut self)
+    {
+        self.dct_i_2d_scaled(SpectrumScaling::default());
+    }
+    fn dct_ii_2d(&mut self)
+    {
+        self.dct_ii_2d_scaled(SpectrumScaling::default());
+    }
+    fn dct_iii_2d(&mut self)
+    {
+        self.dct_iii_2d_scaled(SpectrumScaling::default());
+    }
+    fn dct_iv_2d(&mut self)
+    {
+        self.dct_iv_2d_scaled(SpectrumScaling::default());
+    }
+
+    fn idct_i_2d(&mut self)
+    {
+        self.idct_i_2d_scaled(SpectrumScaling::default());
+    }
+    fn idct_ii_2d(&mut self)
+    {
+        self.idct_ii_2d_scaled(SpectrumScaling::default());
+    }
+    fn idct_iii_2d(&mut self)
+    {
+        self.idct_iii_2d_scaled(SpectrumScaling::default());
+    }
+    fn idct_iv_2d(&mut self)
+    {
+        self.idct_iv_2d_scaled(SpectrumScaling::default());
+    }
+
+    fn dct_i_2d_scaled(&mut self, scaling: SpectrumScaling);
+    fn dct_ii_2d_scaled(&mut self, scaling: SpectrumScaling);
+    fn dct_iii_2d_scaled(&mut self, scaling: SpectrumScaling);
+    fn dct_iv_2d_scaled(&mut self, scaling: SpectrumScaling);
+
+    fn idct_i_2d_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_i_2d_scaled(scaling.inv());
+    }
+    fn idct_ii_2d_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_iii_2d_scaled(scaling.inv());
+    }
+    fn idct_iii_2d_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_ii_2d_scaled(scaling.inv());
+    }
+    fn idct_iv_2d_scaled(&mut self, scaling: SpectrumScaling)
+    {
+        self.dct_iv_2d_scaled(scaling.inv());
+    }
 }
 impl<S, A> Dct2D for ArrayBase<S, Ix2, A>
 where
     S: DataMut<Elem = A>,
     A: ComplexFloat + 'static
 {
-    fn dct_i_2d(&mut self)
+    fn dct_i_2d_scaled(&mut self, scaling: SpectrumScaling)
     {
         for mut row in self.rows_mut()
         {
-            row.dct_i();
+            row.dct_i_scaled(scaling);
         }
         for mut column in self.columns_mut()
         {
-            column.dct_i();
+            column.dct_i_scaled(scaling);
         }
     }
-    fn dct_ii_2d(&mut self)
+    fn dct_ii_2d_scaled(&mut self, scaling: SpectrumScaling)
     {
         for mut row in self.rows_mut()
         {
-            row.dct_ii();
+            row.dct_ii_scaled(scaling);
         }
         for mut column in self.columns_mut()
         {
-            column.dct_ii();
+            column.dct_ii_scaled(scaling);
         }
     }
-    fn dct_iii_2d(&mut self)
+    fn dct_iii_2d_scaled(&mut self, scaling: SpectrumScaling)
     {
         for mut row in self.rows_mut()
         {
-            row.dct_iii();
+            row.dct_iii_scaled(scaling);
         }
         for mut column in self.columns_mut()
         {
-            column.dct_iii();
+            column.dct_iii_scaled(scaling);
         }
     }
-    fn dct_iv_2d(&mut self)
+    fn dct_iv_2d_scaled(&mut self, scaling: SpectrumScaling)
     {
         for mut row in self.rows_mut()
         {
-            row.dct_iv();
+            row.dct_iv_scaled(scaling);
         }
         for mut column in self.columns_mut()
         {
-            column.dct_iv();
+            column.dct_iv_scaled(scaling);
         }
     }
 }
@@ -153,11 +201,11 @@ mod test
         }
 
         println!("DCT-III begin.");
-        r.dct_iii_2d();
+        r.idct_ii_2d();
         println!("DCT-III done.");
-        g.dct_iii_2d();
+        g.idct_ii_2d();
         println!("DCT-III done.");
-        b.dct_iii_2d();
+        b.idct_ii_2d();
         println!("DCT-III done.");
 
         for i in 0..n
