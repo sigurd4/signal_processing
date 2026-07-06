@@ -1,13 +1,12 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-#[doc(alias = "Hanning")]
-pub struct Hann;
+pub struct Welch;
 
-impl<L, T> WindowFn<L> for Hann
+impl<L, T> WindowFn<L> for Welch
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -18,14 +17,16 @@ where
     {
         let m = range.window_len(len);
 
+        let ld2 = T::from(m).unwrap()/T::from(2u8).unwrap();
+
         move |i| {
             if m.is_zero()
             {
                 return T::one()
             }
 
-            let s = (T::PI()*T::from(i).unwrap()/T::from(m).unwrap()).sin();
-            s*s
+            let z = (T::from(i).unwrap() - ld2)/ld2;
+            T::one() - z*z
         }
     }
 }
@@ -33,11 +34,11 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::Hann};
+    use crate::{tests, Welch};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Hann)
+        tests::plot_window(Welch)
     }
 }

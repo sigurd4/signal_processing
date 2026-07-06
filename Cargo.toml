@@ -14,6 +14,7 @@ signal_processing-polynomial = { path = "signal_processing-polynomial" }
 #signal_processing-systems = { path = "signal_processing-systems" }
 signal_processing-transforms = { path = "signal_processing-transforms" }
 signal_processing-fourier = { path = "signal_processing-fourier" }
+signal_processing-window_trait = { path = "signal_processing-window_trait" }
 signal_processing-windows = { path = "signal_processing-windows" }
 ezplot = { path = "ezplot" }
 

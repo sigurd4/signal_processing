@@ -6,7 +6,7 @@ use num_complex::Complex;
 use num_traits::{Float, FloatConst, Zero};
 use signal_processing_fourier::{Dft, scaling::Summed};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
 pub struct DolphChebyshev<T>

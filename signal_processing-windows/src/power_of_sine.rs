@@ -1,7 +1,7 @@
 use array_trait::length::Length;
 use num_traits::{FloatConst, Float};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
 pub struct PowerOfSine<T>
@@ -11,7 +11,7 @@ where
     pub power: T
 }
 
-impl<L, T> WindowFn<L> for PowerOfSine<T>
+const impl<L, T> WindowFn<L> for PowerOfSine<T>
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -32,7 +32,7 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::PowerOfSine};
+    use crate::{tests, PowerOfSine};
 
     #[test]
     fn test()

@@ -1,18 +1,17 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct ConfinedNormal<T>
+pub struct ConfinedGaussian<T>
 where
     T: Float
 {
-    pub sigma: T,
-    pub exp: T
+    sigma: T
 }
 
-impl<L, T> WindowFn<L> for ConfinedNormal<T>
+impl<L, T> WindowFn<L> for ConfinedGaussian<T>
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -33,7 +32,7 @@ where
             }
 
             let z: T = (x - half*T::from(m - 1).unwrap())/(self.sigma*two*l);
-            (-z.abs().powf(self.exp)).exp()
+            (-z*z).exp()
         };
         let gmul = g(-half)/(g(-half + l) + g(-half - l));
         move |i| {
@@ -53,14 +52,13 @@ mod test
 {
     use crate::tests;
 
-    use super::ConfinedNormal;
+    use super::ConfinedGaussian;
 
     #[test]
     fn test()
     {
-        tests::plot_window(ConfinedNormal {
-            sigma: 0.1,
-            exp: 1.5
+        tests::plot_window(ConfinedGaussian {
+            sigma: 0.1
         })
     }
 }

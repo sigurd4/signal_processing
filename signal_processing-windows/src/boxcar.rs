@@ -1,12 +1,12 @@
 use array_trait::length::Length;
 use num_traits::One;
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
 pub struct Boxcar;
 
-impl<L, T> WindowFn<L> for Boxcar
+const impl<L, T> WindowFn<L> for Boxcar
 where
     L: Length<Elem = T> + ?Sized,
     T: One

@@ -1,14 +1,12 @@
-use core::f64::consts::TAU;
-
 use array_trait::length::Length;
-use num_traits::{Float, FloatConst, NumCast, Zero};
+use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct Barthann;
+pub struct Sine;
 
-impl<L, T> WindowFn<L> for Barthann
+const impl<L, T> WindowFn<L> for Sine
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -18,15 +16,14 @@ where
     fn window_fn(self, len: L::Value, range: Shape) -> Self::Functor
     {
         let m = range.window_len(len);
+
         move |i| {
             if m.is_zero()
             {
                 return T::one()
             }
 
-            let p = i as f64/m as f64 - 0.5;
-            let g = 0.62 - 0.48*p.abs() + 0.38*(TAU*p).cos();
-            NumCast::from(g).unwrap()
+            (T::PI()*T::from(i).unwrap()/T::from(m).unwrap()).sin()
         }
     }
 }
@@ -34,13 +31,11 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::tests;
-
-    use super::Barthann;
+    use crate::{tests, Sine};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Barthann)
+        tests::plot_window(Sine)
     }
 }

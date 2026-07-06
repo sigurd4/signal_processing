@@ -1,12 +1,13 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct Sine;
+#[doc(alias = "Bartlett")]
+pub struct Triangular;
 
-impl<L, T> WindowFn<L> for Sine
+impl<L, T> WindowFn<L> for Triangular
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -17,13 +18,16 @@ where
     {
         let m = range.window_len(len);
 
+        let one = T::one();
+        let two = one + one;
+
         move |i| {
             if m.is_zero()
             {
                 return T::one()
             }
 
-            (T::PI()*T::from(i).unwrap()/T::from(m).unwrap()).sin()
+            one - ((T::from(i).unwrap()*two - T::from(m - 1).unwrap())/T::from(m).unwrap()).abs()
         }
     }
 }
@@ -31,11 +35,11 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::Sine};
+    use crate::{tests, Triangular};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Sine)
+        tests::plot_window(Triangular)
     }
 }

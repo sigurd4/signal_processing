@@ -1,17 +1,17 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct Tukey<T>
+pub struct PlanckTaper<T>
 where
     T: Float
 {
-    pub alpha: T
+    pub epsilon: T
 }
 
-impl<L, T> WindowFn<L> for Tukey<T>
+impl<L, T> WindowFn<L> for PlanckTaper<T>
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -23,9 +23,8 @@ where
         let m = range.window_len(len);
 
         let l = T::from(m).unwrap();
+        let zero = T::zero();
         let one = T::one();
-        let two = one + one;
-        let half = two.recip();
 
         move |i| {
             if m.is_zero()
@@ -34,9 +33,13 @@ where
             }
 
             let i = T::from(if i > m/2 {m - i} else {i}).unwrap();
-            if i < self.alpha*l*half
+            if i.is_zero()
             {
-                half*(one - (T::TAU()*i/(l*self.alpha)).cos())
+                zero
+            }
+            else if i < self.epsilon*l
+            {
+                (one + (self.epsilon*l*(i.recip() - (self.epsilon*l - i).recip())).exp()).recip()
             }
             else
             {
@@ -49,13 +52,13 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::Tukey};
+    use crate::{tests, PlanckTaper};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Tukey {
-            alpha: 0.5
+        tests::plot_window(PlanckTaper {
+            epsilon: 0.1
         })
     }
 }

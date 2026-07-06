@@ -1,12 +1,13 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct Bohman;
+#[doc(alias = "Hanning")]
+pub struct Hann;
 
-impl<L, T> WindowFn<L> for Bohman
+const impl<L, T> WindowFn<L> for Hann
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -16,17 +17,15 @@ where
     fn window_fn(self, len: L::Value, range: Shape) -> Self::Functor
     {
         let m = range.window_len(len);
-        let one = T::one();
-        let two = one + one;
-        let mf = T::from(m).unwrap();
+
         move |i| {
             if m.is_zero()
             {
                 return T::one()
             }
 
-            let p = (T::from(i).unwrap() - mf/two).abs()/mf;
-            (one - two*p)*(T::TAU()*p).cos() + T::PI().recip()*(T::TAU()*p).sin()
+            let s = (T::PI()*T::from(i).unwrap()/T::from(m).unwrap()).sin();
+            s*s
         }
     }
 }
@@ -34,13 +33,11 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::tests;
-
-    use super::Bohman;
+    use crate::{tests, Hann};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Bohman)
+        tests::plot_window(Hann)
     }
 }

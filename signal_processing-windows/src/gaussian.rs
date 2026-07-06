@@ -1,18 +1,17 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct Normal<T>
+pub struct Gaussian<T>
 where
     T: Float
 {
-    pub sigma: T,
-    pub p: T
+    pub sigma: T
 }
 
-impl<L, T> WindowFn<L> for Normal<T>
+impl<L, T> WindowFn<L> for Gaussian<T>
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -34,7 +33,7 @@ where
             }
 
             let z = (T::from(i).unwrap() - half*T::from(m - 1).unwrap())/(self.sigma*half*T::from(m).unwrap());
-            (-half*z.abs().powf(self.p)).exp()
+            (-half*z*z).exp()
         }
     }
 }
@@ -42,14 +41,13 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::Normal};
+    use crate::{tests, Gaussian};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Normal {
-            sigma: 0.4,
-            p: 2.4
+        tests::plot_window(Gaussian {
+            sigma: 0.4
         })
     }
 }

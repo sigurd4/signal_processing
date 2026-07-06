@@ -1,17 +1,12 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct Gaussian<T>
-where
-    T: Float
-{
-    pub sigma: T
-}
+pub struct Hamming;
 
-impl<L, T> WindowFn<L> for Gaussian<T>
+impl<L, T> WindowFn<L> for Hamming
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -22,9 +17,7 @@ where
     {
         let m = range.window_len(len);
 
-        let one = T::one();
-        let two = one + one;
-        let half = two.recip();
+        let a0 = T::from(25.0/46.0).unwrap();
 
         move |i| {
             if m.is_zero()
@@ -32,8 +25,8 @@ where
                 return T::one()
             }
 
-            let z = (T::from(i).unwrap() - half*T::from(m - 1).unwrap())/(self.sigma*half*T::from(m).unwrap());
-            (-half*z*z).exp()
+            let z = (T::TAU()*T::from(i).unwrap()/T::from(m).unwrap()).cos();
+            a0 - (T::one() - a0)*z
         }
     }
 }
@@ -41,13 +34,11 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::Gaussian};
+    use crate::{tests, Hamming};
 
     #[test]
     fn test()
     {
-        tests::plot_window(Gaussian {
-            sigma: 0.4
-        })
+        tests::plot_window(Hamming)
     }
 }

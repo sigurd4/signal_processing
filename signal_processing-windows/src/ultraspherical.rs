@@ -2,7 +2,7 @@ use array_trait::length::Length;
 use bulks::CollectNearest;
 use num_traits::{Float, FloatConst, NumCast, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
 pub struct Ultraspherical<T>
@@ -134,7 +134,7 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::Ultraspherical};
+    use crate::{tests, Ultraspherical};
 
     #[test]
     fn test()

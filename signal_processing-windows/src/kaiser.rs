@@ -1,7 +1,8 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
+use signal_processing_window_trait::{Shape, WindowFn};
 
-use crate::{Shape, WindowFn, util};
+use crate::util;
 
 #[derive(Clone, Copy)]
 pub struct Kaiser<T>
@@ -46,7 +47,7 @@ mod test
 {
     use core::f64::consts::PI;
 
-use crate::{tests, windows::Kaiser};
+use crate::{tests, Kaiser};
 
     #[test]
     fn test()

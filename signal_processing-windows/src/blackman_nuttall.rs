@@ -1,12 +1,12 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
-pub struct BlackmanHarris;
+pub struct BlackmanNuttall;
 
-impl<L, T> WindowFn<L> for BlackmanHarris
+impl<L, T> WindowFn<L> for BlackmanNuttall
 where
     L: Length<Elem = T> + ?Sized,
     T: Float + FloatConst
@@ -16,10 +16,10 @@ where
     fn window_fn(self, len: L::Value, range: Shape) -> Self::Functor
     {
         let m = range.window_len(len);
-        let a0 = T::from(0.35875).unwrap();
-        let a1 = T::from(0.48829).unwrap();
-        let a2 = T::from(0.14128).unwrap();
-        let a3 = T::from(0.01168).unwrap();
+        let a0 = T::from(0.3635819).unwrap();
+        let a1 = T::from(0.4891775).unwrap();
+        let a2 = T::from(0.1365995).unwrap();
+        let a3 = T::from(0.0106411).unwrap();
         move |i| {
             if m.is_zero()
             {
@@ -39,11 +39,11 @@ mod test
 {
     use crate::tests;
 
-    use super::BlackmanHarris;
+    use super::BlackmanNuttall;
 
     #[test]
     fn test()
     {
-        tests::plot_window(BlackmanHarris)
+        tests::plot_window(BlackmanNuttall)
     }
 }

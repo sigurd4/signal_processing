@@ -1,7 +1,7 @@
 use array_trait::length::Length;
 use num_traits::{Float, FloatConst, Zero};
 
-use crate::{Shape, WindowFn};
+use signal_processing_window_trait::{Shape, WindowFn};
 
 #[derive(Clone, Copy)]
 pub struct FlatTop;
@@ -41,7 +41,7 @@ where
 #[cfg(test)]
 mod test
 {
-    use crate::{tests, windows::FlatTop};
+    use crate::{tests, FlatTop};
 
     #[test]
     fn test()
