@@ -99,7 +99,7 @@ where
         {
             self.bulk_mut()
                 .map(|mut x| (*x.borrow_mut(), x))
-                .take([(); 1])
+                .step_by(len_m1)
                 .for_each(|(x, mut y)| *y.borrow_mut() = x._real_mul(norm))
         }
 
@@ -109,7 +109,7 @@ where
         {
             self.bulk_mut()
                 .map(|mut x| (*x.borrow_mut(), x))
-                .take([(); 1])
+                .step_by(len_m1)
                 .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm))
         }
         if let Some(norm) = S::dft_half_norm(len_m1)

@@ -1,4 +1,5 @@
 use array_trait::{Array, length::{self, LengthValue}};
+use bulks::Nearest;
 
 pub const fn is_prime<L>(n: L) -> bool
 where
@@ -74,13 +75,13 @@ where
     }
 }
 
-pub(super) trait LengthAlwaysPrime: LengthValue
+pub(super) trait LengthAlwaysPrime: LengthValue<Length<()>: Nearest>
 {
 
 }
 impl<L> LengthAlwaysPrime for L
 where
-    L: LengthValueExt<AlwaysPrime = [(); 1]>
+    L: LengthValueExt<AlwaysPrime = [(); 1], Length<()>: Nearest>
 {
 
 }

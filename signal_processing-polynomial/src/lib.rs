@@ -4,7 +4,7 @@
 use core::ops::Add;
 
 use array_trait::{AsSlice};
-use bulks::{Bulk, CollectNearest, IntoBulk, Merge};
+use bulks::{Bulk, BulkLength, CollectNearest, IntoBulk, Merge, Nearest};
 
 pub struct Polynomial<I>(I)
 where
@@ -25,7 +25,9 @@ where
         bulk
     }
 
-    pub fn into_owned(self) -> Polynomial<<I::IntoBulk as CollectNearest>::Nearest>
+    pub fn into_owned(self) -> Polynomial<<BulkLength<I::IntoBulk> as Nearest>::Nearest<I::IntoBulk>>
+    where
+        I::IntoBulk: CollectNearest
     {
         let Self(bulk) = self;
         Polynomial(bulk.into_bulk().collect_nearest())

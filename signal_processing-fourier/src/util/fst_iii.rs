@@ -3,7 +3,7 @@ use core::{borrow::BorrowMut, f64::consts::FRAC_PI_2};
 use crate::{Dft, Temp, scaling::Mean, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length::{self, LengthValue};
-use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
+use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst, NumCast, Zero};
 
@@ -50,15 +50,18 @@ where
         let ldiv = length::value::len(len)/2;
         {
             let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
-            let mut x = scratch_space.chunks_mut(ldiv);
-            let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
-                .collect_nearest();
+            let x = scratch_space.chunks_mut(ldiv)
+                .into_bulk()
+                .map(Some)
+                .resize_with([(); 2], || None)
+                .try_collect_nearest()
+                .unwrap();
             {
                 let [q, p] = sequence.bulk_mut()
                     .skip(2*ldiv - 2)
                     .map(|mut x| *x.borrow_mut())
                     .map(Some)
-                    .resize_with([(); _], || None)
+                    .resize_with([(); 2], || None)
                     .try_collect_array()
                     .unwrap();
 
@@ -71,7 +74,7 @@ where
                     .skip(2*k)
                     .map(|mut x| *x.borrow_mut())
                     .map(Some)
-                    .resize_with([(); _], || None)
+                    .resize_with([(); 3], || None)
                     .try_collect_array()
                     .unwrap();
 
@@ -87,9 +90,12 @@ where
         let mut wn_pk = wn_half;
 
         let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
-        let mut x = scratch_space.chunks(ldiv);
-        let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
-            .collect_nearest();
+        let x = scratch_space.chunks(ldiv)
+            .into_bulk()
+            .map(Some)
+            .resize_with([(); 2], || None)
+            .try_collect_nearest()
+            .unwrap();
         for k in 0..ldiv
         {
             let p = x[0][k];
@@ -99,7 +105,7 @@ where
                 .skip(k)
                 .step_by(length::value::len(len) - k*2 - 1)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 2], || None)
                 .try_collect_array()
                 .unwrap();
             

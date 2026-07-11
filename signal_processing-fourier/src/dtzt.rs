@@ -1,7 +1,7 @@
 use num_traits::{One, Zero};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::SpectrumScaling;
+use crate::{SpectrumScaling, util::IntoComplex};
 
 /// Discrete-time z-transform
 pub trait Dtzt: IntoIterator<Item: ComplexFloat>
@@ -29,8 +29,8 @@ where
         let mut l = 0;
         for x in self
         {
-            y = y + Complex { re: x.re(), im: x.im() } *z;
-            z = z*z1;
+            y = y + x.into_complex()*z;
+            z = z/z1;
             l += 1;
         }
         if let Some(scale) = S::dft_norm::<T::Real>(l)
@@ -53,8 +53,8 @@ mod test
     {
         let x = [1, 2, 3, 4, 5, 6, 7, 8].map(|x| x as f64);
 
-        let point = Complex::new(0.4, 0.5);
-        let ratio = Complex::new(1.2, 0.9);
+        let point = Complex::new(0.8, 0.6);
+        let ratio = Complex::new(1.13, 0.95);
 
         let mut x_czt = x.map(|x| Complex::from(x));
         x_czt.czt::<Summed>(point, ratio);
@@ -62,11 +62,11 @@ mod test
         for (n, xf_czt) in x_czt.into_iter()
             .enumerate()
         {
-            let z = point*ratio.powi(n as i32);
+            let z = point/ratio.powi(n as i32);
 
             let xf_dtzt = x.dtzt::<Summed>(z);
 
-            println!("{xf_dtzt}");
+            println!("{xf_dtzt} == {xf_czt}");
             assert!(tests::approx_eq(&[xf_czt], &[xf_dtzt], 1e-5))
         }
     }

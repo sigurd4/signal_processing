@@ -60,7 +60,7 @@ mod test
     use linspace::Linspace;
     use num_complex::Complex;
 
-    use crate::{Dft, Temp, scaling::{Orthogonal, Summed}, tests, util};
+    use crate::{Dft, Temp, scaling::{Mean, Orthogonal, Summed}, tests, util};
 
     #[test]
     fn plot_dft()
@@ -173,7 +173,7 @@ mod test
 
         let mut b = a;
         let mut c = a;
-        b.idft::<Summed>();
+        b.idft::<Mean>();
         idft_direct_unscaled(&mut c);
 
         println!("{b:?}");

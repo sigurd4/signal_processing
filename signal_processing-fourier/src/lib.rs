@@ -2,13 +2,10 @@
 #![feature(const_trait_impl)]
 #![feature(const_convert)]
 #![feature(const_option_ops)]
-#![feature(macro_metavar_expr_concat)]
 #![feature(const_ops)]
 #![feature(const_destruct)]
 #![feature(const_index)]
 #![feature(allocator_api)]
-#![feature(ptr_metadata)]
-#![feature(const_clone)]
 #![feature(generic_const_exprs)]
 #![feature(specialization)]
 
@@ -67,13 +64,13 @@ pub mod scaling
     {
         type Inverse = Mean;
 
-        fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        fn dft_norm<'a, T>(_len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             None
         }
-        fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        fn dft_half_norm<'a, T>(_len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
@@ -148,14 +145,14 @@ pub mod scaling
     }
 }
 
-struct Temp<'a, B, E, L = <<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length as Length>::Value>
+struct Temp<'a, B, E, L = <BulkLength<<&'a mut B as IntoBulk>::IntoBulk> as Length>::Value>
 where
     for<'b> &'b mut B: IntoBulk,
     B: ?Sized,
     E: Copy,
     L: LengthValue
 {
-    len: length::Value<<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length>,
+    len: length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>,
     data: &'a mut B,
     scratch_space: Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'a mut [E]>>
 }
@@ -179,19 +176,19 @@ where
         self.data.bulk_mut().take(self.len)
     }
 
-    fn digit_rev_permute<R, T>(&mut self, radix: R)
+    fn digit_rev_permutation<R, T>(&mut self, radix: R)
     where
         R: LengthValue,
         B: Permute<T>
     {
-        self.data.digit_rev_permute(radix);
+        self.data.digit_rev_permutation(radix);
     }
 
-    fn bit_rev_permute<T>(&mut self)
+    fn bit_rev_permutation<T>(&mut self)
     where
         B: Permute<T>
     {
-        self.data.bit_rev_permute();
+        self.data.bit_rev_permutation();
     }
 }
 
@@ -201,7 +198,7 @@ where
     B: ?Sized,
     E: Copy
 {
-    pub fn swap_temp<'b>(&'b mut self) -> Temp<'b, [E], E, length::Value<<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length>>
+    pub fn swap_temp<'b>(&'b mut self) -> Temp<'b, [E], E, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>
     where
         for<'c> <&'c mut B as IntoIterator>::Item: BorrowMut<E>,
         E: Zero + 'static
@@ -272,12 +269,12 @@ where
         }
     }
 
-    pub fn data_length<'b>(&'b self) -> length::Value<<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length>
+    pub fn data_length<'b>(&'b self) -> length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>
     {
         self.len
     }
 
-    pub fn data<'b>(&'b mut self) -> TempData<'b, B, length::Value<<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length>>
+    pub fn data<'b>(&'b mut self) -> TempData<'b, B, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>
     {
         TempData::<B, _> { len: self.len, data: self.data }
     }
@@ -290,7 +287,7 @@ where
         TempSpec::<E, L>::scratch_space(&mut *self.data, &mut self.scratch_space, self.len, scratch_len)
     }
 
-    pub fn data_with_scratch_space<'b>(&'b mut self, scratch_len: L) -> (TempData<'b, B, length::Value<<<&'a mut B as IntoBulk>::IntoBulk as Bulk>::Length>>, &'b mut [E])
+    pub fn data_with_scratch_space<'b>(&'b mut self, scratch_len: L) -> (TempData<'b, B, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>, &'b mut [E])
     where
         E: Zero,
         'a: 'b
@@ -346,7 +343,7 @@ where
                 }
                 impl<T, E> _Preserve<E> for T
                 {
-                    default fn _preserve(slice: &mut [E]) -> Option<&mut [Self]>
+                    default fn _preserve(_slice: &mut [E]) -> Option<&mut [Self]>
                     {
                         None
                     }
@@ -421,7 +418,7 @@ where
         E: Copy + Zero + 'a,
         N: LengthValue;
 
-    fn return_data<N>(data: &mut Self, len: N)
+    fn return_data<N>(_data: &mut Self, _len: N)
     where
         N: LengthValue
     {
@@ -435,7 +432,7 @@ where
     E: Copy,
     L: LengthValue
 {
-    default fn scratch_space<'a, 'b, N>(data: &'a mut Self, scratch_space: &'a mut Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>, len: N, scratch_len: L)
+    default fn scratch_space<'a, 'b, N>(_data: &'a mut Self, scratch_space: &'a mut Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>, _len: N, scratch_len: L)
         -> &'a mut [E]
     where
         E: Copy + Zero + 'a,
@@ -445,7 +442,7 @@ where
         ScratchLength::resize_scratch_space(temp, scratch_len, Zero::zero())
     }
 
-    default fn return_data<N>(data: &mut Self, len: N)
+    default fn return_data<N>(_data: &mut Self, _len: N)
     where
         N: LengthValue
     {
@@ -511,20 +508,20 @@ where
     }
 }
 
-use core::{borrow::{Borrow, BorrowMut}, ptr::Thin};
+use core::borrow::BorrowMut;
 use std::alloc::Allocator;
 
-use array_trait::{AsSlice, length::{self, Length, LengthValue}};
-use bulks::{AsBulk, Bulk, IntoBulk};
-use bytemuck::{AnyBitPattern, NoUninit, Pod};
-use num_complex::ComplexFloat;
-use num_traits::{Float, FloatConst, Inv, Zero};
+use array_trait::length::{self, Length, LengthValue};
+use bulks::{AsBulk, Bulk, BulkLength, IntoBulk};
+use bytemuck::Pod;
+use num_traits::{Float, FloatConst, Zero};
 
+#[cfg(false)]
 pub mod asm
 {
     use num_complex::Complex;
 
-use crate::{Dft, SpectrumScaling, scaling::Summed};
+    use crate::{Dft, scaling::Summed};
 
     #[unsafe(no_mangle)]
     pub fn asm_dft(a: &mut [Complex<f64>; 2])

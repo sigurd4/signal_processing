@@ -12,7 +12,7 @@ pub const trait Permute<T>
     /// # Example
     /// 
     /// ```rust
-    /// use slice_ops::ops::*;
+    /// use signal_processing_fourier::Permute;
     /// 
     /// let mut arr = [0b000, 0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111];
     /// 
@@ -20,7 +20,7 @@ pub const trait Permute<T>
     /// 
     /// assert_eq!(arr, [0b000, 0b100, 0b010, 0b110, 0b001, 0b101, 0b011, 0b111])
     /// ```
-    fn digit_rev_permute<R>(&mut self, radix: R)
+    fn digit_rev_permutation<R>(&mut self, radix: R)
     where
         R: LengthValue;
 
@@ -29,7 +29,8 @@ pub const trait Permute<T>
     /// # Example
     /// 
     /// ```rust
-    /// use slice_ops::ops::*;
+    /// # #![feature(generic_const_exprs)]
+    /// use signal_processing_fourier::Permute;
     /// 
     /// let mut arr = [0b000, 0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111];
     /// 
@@ -37,9 +38,9 @@ pub const trait Permute<T>
     /// 
     /// assert_eq!(arr, [0b000, 0b100, 0b010, 0b110, 0b001, 0b101, 0b011, 0b111])
     /// ```
-    fn bit_rev_permute(&mut self)
+    fn bit_rev_permutation(&mut self)
     {
-        self.digit_rev_permute([(); 2])
+        self.digit_rev_permutation([(); 2])
     }
 
     /// Performs the grey code permutation. Length must be a power of 2.
@@ -47,7 +48,7 @@ pub const trait Permute<T>
     /// # Example
     /// 
     /// ```rust
-    /// use slice_ops::ops::*;
+    /// use signal_processing_fourier::Permute;
     /// 
     /// let mut arr = [0b000, 0b001, 0b010, 0b011, 0b100, 0b101, 0b110, 0b111];
     /// 
@@ -55,7 +56,7 @@ pub const trait Permute<T>
     /// 
     /// assert_eq!(arr, [0b000, 0b001, 0b011, 0b010, 0b110, 0b111, 0b101, 0b100])
     /// ```
-    fn grey_code_permute(&mut self);
+    fn grey_code_permutation(&mut self);
 }
 
 const impl<B, T> Permute<T> for B
@@ -63,7 +64,7 @@ where
     for<'a> &'a mut B: ~const IntoBulk<Item: ~const BorrowMut<T> + ~const Destruct, IntoBulk: ~const Destruct>,
     B: ?Sized
 {
-    fn digit_rev_permute<R>(&mut self, radix: R)
+    fn digit_rev_permutation<R>(&mut self, radix: R)
     where
         R: LengthValue
     {
@@ -101,7 +102,7 @@ where
         }
     }
  
-    fn grey_code_permute(&mut self)
+    fn grey_code_permutation(&mut self)
     {
         let bulk = self.bulk_mut();
         let len = bulk.length();
@@ -142,7 +143,7 @@ mod test
     {
         let mut a = [0u8, 1, 2, 3, 4, 5, 6, 7];
 
-        a.bit_rev_permute();
+        a.bit_rev_permutation();
         for x in a
         {
             print!("{x:03b} ")

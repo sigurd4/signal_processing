@@ -15,7 +15,7 @@ where
 }
 impl<B, T> Hilbert<T> for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<T>>,
+    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<T>, IntoBulk: CollectNearest>,
     B: ?Sized,
     T: ComplexFloat + 'static
 {

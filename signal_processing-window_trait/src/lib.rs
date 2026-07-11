@@ -14,7 +14,7 @@ use core::{convert::identity, marker::{Destruct, PhantomData}, ops::{Mul, Try}};
 
 pub use Shape::*;
 use array_trait::length::{self, Length, LengthValue};
-use bulks::{Bulk, DoubleEndedBulk, SplitBulk};
+use bulks::{Bulk, BulkLength, DoubleEndedBulk, SplitBulk};
 
 #[derive(Clone, Copy, Debug)]
 pub enum Shape
@@ -50,7 +50,7 @@ pub const trait Window<W>: Bulk
 {
     fn window(self, window: W, range: Shape) -> Windowed<Self, W>
     where
-        W: WindowFn<<Self::Length as Length>::Mapped<Self::Item>>,
+        W: WindowFn<<BulkLength<Self> as Length>::Mapped<Self::Item>>,
         Self::Item: Mul,
         Self: Sized
     {
@@ -59,7 +59,7 @@ pub const trait Window<W>: Bulk
 
     fn window_as<T>(self, window: W, range: Shape) -> Windowed<Self, W, T>
     where
-        W: WindowFn<<Self::Length as Length>::Mapped<T>>,
+        W: WindowFn<<BulkLength<Self> as Length>::Mapped<T>>,
         Self::Item: Mul<T>,
         Self: Sized;
 }
@@ -70,7 +70,7 @@ where
 {
     fn window_as<T>(self, window: W, range: Shape) -> Windowed<Self, W, T>
     where
-        W: WindowFn<<Self::Length as Length>::Mapped<T>>,
+        W: WindowFn<<BulkLength<Self> as Length>::Mapped<T>>,
         Self::Item: Mul<T>,
         Self: Sized
     {
@@ -81,7 +81,7 @@ where
 pub struct Windowed<I, W, T = <I as IntoIterator>::Item>
 where
     I: Bulk<Item: Mul<T>>,
-    W: WindowFn<<I::Length as Length>::Mapped<T>>,
+    W: WindowFn<<BulkLength<I> as Length>::Mapped<T>>,
 {
     bulk: I,
     window: W,
@@ -91,7 +91,7 @@ where
 impl<I, W, T> Windowed<I, W, T>
 where
     I: Bulk<Item: Mul<T>>,
-    W: WindowFn<<I::Length as Length>::Mapped<T>>,
+    W: WindowFn<<BulkLength<I> as Length>::Mapped<T>>,
 {
     pub const fn new(bulk: I, window: W, range: Shape) -> Self
     {
@@ -106,7 +106,7 @@ where
     const fn functor<F>(self, f: F) -> (I, Functor<W::Functor, F>)
     where
         I: ~const Bulk<Item: Mul<T>>,
-        W: ~const WindowFn<<I::Length as Length>::Mapped<T>>,
+        W: ~const WindowFn<<BulkLength<I> as Length>::Mapped<T>>,
     {
         let Self { bulk, window, range, marker: PhantomData } = self;
         let functor = Functor {
@@ -119,7 +119,7 @@ where
 impl<I, W, T, U> IntoIterator for Windowed<I, W, T>
 where
     I: Bulk<Item: Mul<T, Output = U>>,
-    W: WindowFn<<I::Length as Length>::Mapped<T>>,
+    W: WindowFn<<BulkLength<I> as Length>::Mapped<T>>,
 {
     type Item = U;
     type IntoIter = core::iter::Map<core::iter::Enumerate<I::IntoIter>, impl Fn((usize, I::Item)) -> U>;
@@ -135,7 +135,7 @@ where
 const impl<I, W, T, U> Bulk for Windowed<I, W, T>
 where
     I: ~const Bulk<Item: ~const Mul<T, Output = U> + ~const Destruct>,
-    W: ~const WindowFn<<I::Length as Length>::Mapped<T>, Functor: ~const FnMut(usize) -> T + ~const Destruct>
+    W: ~const WindowFn<<BulkLength<I> as Length>::Mapped<T>, Functor: ~const FnMut(usize) -> T + ~const Destruct>
 {
     type MinLength = I::MinLength;
     type MaxLength = I::MaxLength;
@@ -172,7 +172,7 @@ where
 const impl<I, W, T, U> DoubleEndedBulk for Windowed<I, W, T>
 where
     I: ~const Bulk<Item: ~const Mul<T, Output = U> + ~const Destruct> + ~const DoubleEndedBulk,
-    W: ~const WindowFn<<I::Length as Length>::Mapped<T>, Functor: ~const FnMut(usize) -> T + ~const Destruct>
+    W: ~const WindowFn<<BulkLength<I> as Length>::Mapped<T>, Functor: ~const FnMut(usize) -> T + ~const Destruct>
 {
     fn rev_for_each<F>(self, f: F)
     where
@@ -199,7 +199,7 @@ const impl<I, W, T, U, L> SplitBulk<L> for Windowed<I, W, T>
 where
     I: ~const Bulk<Item: ~const Mul<T, Output = U> + ~const Destruct>,
     bulks::Enumerate<I>: ~const SplitBulk<L, Item = (usize, I::Item), Left: ~const Bulk, Right: ~const Bulk>,
-    W: ~const WindowFn<<I::Length as Length>::Mapped<T>, Functor: ~const FnMut(usize) -> T + ~const Clone + ~const Destruct>,
+    W: ~const WindowFn<<BulkLength<I> as Length>::Mapped<T>, Functor: ~const FnMut(usize) -> T + ~const Clone + ~const Destruct>,
     L: length::LengthValue
 {
     type Left = bulks::Map<<bulks::Enumerate<I> as SplitBulk<L>>::Left, impl ~const Fn((usize, I::Item)) -> U>;

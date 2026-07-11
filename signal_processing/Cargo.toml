@@ -7,4 +7,5 @@ edition = "2024"
 
 [dependencies]
 signal_processing-transforms = { workspace = true }
+signal_processing-traits = { workspace = true }
 signal_processing-windows = { workspace = true }

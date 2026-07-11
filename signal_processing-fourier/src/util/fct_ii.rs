@@ -3,7 +3,7 @@ use core::{borrow::BorrowMut, f64::consts::{FRAC_PI_2, SQRT_2}};
 use crate::{Dft, Temp, scaling::Summed, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length::{self, LengthValue};
-use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
+use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst, NumCast, One, Zero};
 
@@ -136,9 +136,12 @@ where
 
         let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
         {
-            let mut x = scratch_space.chunks_mut(ldiv);
-            let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
-                .collect_nearest();
+            let x = scratch_space.chunks_mut(ldiv)
+                .into_bulk()
+                .map(Some)
+                .resize_with([(); 2], || None)
+                .try_collect_nearest()
+                .unwrap();
             for k in 0..ldiv
             {
                 let [x1, x2] = sequence.bulk_mut()
@@ -146,7 +149,7 @@ where
                     .step_by(length::value::len(len) - k*2 - 1)
                     .map(|mut x| *x.borrow_mut())
                     .map(Some)
-                    .resize_with([(); _], || None)
+                    .resize_with([(); 2], || None)
                     .try_collect_array()
                     .unwrap();
                 
@@ -163,9 +166,12 @@ where
         partial_fct_ii_unscaled(temp, [(); 2]);
 
         let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
-        let mut x = scratch_space.chunks(ldiv);
-        let x = bulks::repeat_n_with(|| x.next().unwrap(), [(); 2])
-            .collect_nearest();
+        let x = scratch_space.chunks(ldiv)
+            .into_bulk()
+            .map(Some)
+            .resize_with([(); 2], || None)
+            .try_collect_nearest()
+            .unwrap();
         for k in 0..ldiv.saturating_sub(1)
         {
             let p = x[0][k];
@@ -175,7 +181,7 @@ where
             let [mut x1, mut x2] = sequence.bulk_mut()
                 .skip(k*2)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 2], || None)
                 .try_collect_array()
                 .unwrap();
             
@@ -190,7 +196,7 @@ where
             let [mut x1, mut x2] = sequence.bulk_mut()
                 .skip(k*2)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 2], || None)
                 .try_collect_array()
                 .unwrap();
             

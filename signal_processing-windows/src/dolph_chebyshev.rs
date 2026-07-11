@@ -1,7 +1,7 @@
 use core::borrow::{BorrowMut};
 
-use array_trait::length::{self, Length};
-use bulks::{Bulk, CollectNearest};
+use array_trait::length::{self, Length, LengthValue};
+use bulks::{Bulk, Nearest};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst, Zero};
 use signal_processing_fourier::{Dft, scaling::Summed};
@@ -18,7 +18,7 @@ where
 
 impl<L, T> WindowFn<L> for DolphChebyshev<T>
 where
-    L: Length<Elem = T> + ?Sized,
+    L: Length<Elem = T, Value: LengthValue<Length<()>: Nearest>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     type Functor = impl Fn(usize) -> T;

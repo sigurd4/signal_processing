@@ -57,7 +57,7 @@ where
                         .skip(j)
                         .step_by(h)
                         .map(Some)
-                        .resize_with([(); _], || None)
+                        .resize_with([(); 2], || None)
                         .try_collect_array()
                         .unwrap();
 
@@ -72,12 +72,12 @@ where
         match ordering
         {
             WhtOrdering::Sequency => {
-                self.bit_rev_permute();
-                self.grey_code_permute();
+                self.bit_rev_permutation();
+                self.grey_code_permutation();
             },
             WhtOrdering::Hadamard => (),
             WhtOrdering::Dyadic => {
-                self.bit_rev_permute()
+                self.bit_rev_permutation()
             },
         }
     }

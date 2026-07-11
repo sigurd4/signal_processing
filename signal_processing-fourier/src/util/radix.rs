@@ -1,4 +1,5 @@
 use array_trait::length::{self, LengthValue};
+use bulks::Nearest;
 
 use crate::util::{self, LengthAlwaysPrime};
 
@@ -28,7 +29,7 @@ where
 
 pub(crate) const trait LengthValueExt: LengthValue
 {
-    type Radix: LengthValue;
+    type Radix: LengthValue<Length<()>: Nearest>;
 
     fn radix(n: Self) -> Option<Self::Radix>;
 }

@@ -1,5 +1,5 @@
-use array_trait::length::Length;
-use bulks::CollectNearest;
+use array_trait::length::{Length, LengthValue};
+use bulks::{CollectNearest, Nearest};
 use num_traits::{Float, FloatConst, NumCast, Zero};
 
 use signal_processing_window_trait::{Shape, WindowFn};
@@ -15,7 +15,7 @@ where
 
 impl<L, T> WindowFn<L> for Ultraspherical<T>
 where
-    L: Length<Elem = T> + ?Sized,
+    L: Length<Elem = T, Value: LengthValue<Length<()>: Nearest>> + ?Sized,
     T: Float + FloatConst
 {
     type Functor = impl Fn(usize) -> T;

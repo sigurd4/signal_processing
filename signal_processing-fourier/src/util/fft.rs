@@ -2,7 +2,7 @@ use core::borrow::{Borrow, BorrowMut};
 use std::{f64::consts::TAU};
 
 use array_trait::length::{self, LengthValue};
-use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
+use bulks::{AsBulk, Bulk, IntoBulk, Nearest};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst, NumCast, One, Zero};
 
@@ -93,7 +93,7 @@ where
             // In-place FFT
 
             let mut sequence = temp.data();
-            sequence.bit_rev_permute();
+            sequence.bit_rev_permutation();
             
             for s in 0..length::value::len(len).ilog2()
             {
@@ -108,7 +108,7 @@ where
                             .skip(k + j)
                             .step_by(m/2)
                             .map(Some)
-                            .resize_with([(); _], || None)
+                            .resize_with([(); 2], || None)
                             .try_collect_array()
                             .unwrap();
 
@@ -144,7 +144,7 @@ where
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 2], || None)
                 .try_collect_array()
                 .unwrap();
             
@@ -178,7 +178,7 @@ where
             // In-place FFT
 
             let mut sequence = temp.data();
-            sequence.digit_rev_permute([(); P]);
+            sequence.digit_rev_permutation([(); P]);
 
             let mut m = P;
             for _s in 0..length::value::len(len).ilog(P)
@@ -193,7 +193,7 @@ where
                             .skip(k + j)
                             .step_by(m/P)
                             .map(Some)
-                            .resize_with([(); _], || None)
+                            .resize_with([(); 3], || None)
                             .try_collect_array()
                             .unwrap();
                             
@@ -238,7 +238,7 @@ where
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 3], || None)
                 .try_collect_array()
                 .unwrap();
             *x1.borrow_mut() = p;
@@ -274,7 +274,7 @@ where
             // In-place FFT
 
             let mut sequence = temp.data();
-            sequence.digit_rev_permute([(); P]);
+            sequence.digit_rev_permutation([(); P]);
 
             let mut m = P;
             for _s in 0..length::value::len(len).ilog(P)
@@ -289,7 +289,7 @@ where
                             .skip(k + j)
                             .step_by(m/P)
                             .map(Some)
-                            .resize_with([(); _], || None)
+                            .resize_with([(); 5], || None)
                             .try_collect_array()
                             .unwrap();
 
@@ -342,7 +342,7 @@ where
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 5], || None)
                 .try_collect_array()
                 .unwrap();
             
@@ -383,7 +383,7 @@ where
             // In-place FFT
 
             let mut sequence = temp.data();
-            sequence.digit_rev_permute([(); P]);
+            sequence.digit_rev_permutation([(); P]);
 
             let mut m = P;
             for _s in 0..length::value::len(len).ilog(P)
@@ -398,7 +398,7 @@ where
                             .skip(k + j)
                             .step_by(m/P)
                             .map(Some)
-                            .resize_with([(); _], || None)
+                            .resize_with([(); 7], || None)
                             .try_collect_array()
                             .unwrap();
 
@@ -459,7 +459,7 @@ where
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
-                .resize_with([(); _], || None)
+                .resize_with([(); 7], || None)
                 .try_collect_array()
                 .unwrap();
 
@@ -483,7 +483,7 @@ where
     for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
     B: ?Sized,
     T: Float + FloatConst + 'static,
-    P: LengthValue
+    P: LengthValue<Length<()>: Nearest>
 {
     assert!(length::value::ne(p, [(); 0]));
 
@@ -497,7 +497,8 @@ where
                     .map(|i| {
                         Complex::cis(<T as NumCast>::from(if I {TAU} else {-TAU}*i as f64/pf).unwrap()).into()
                     })
-            ).collect_nearest();
+            ).resize(p, Zero::zero())
+            .collect_nearest();
         let mut y = bulks::repeat_n(Complex::zero(), p)
             .collect_nearest();
 
@@ -506,7 +507,7 @@ where
             // In-place FFT
 
             let mut sequence = temp.data();
-            sequence.digit_rev_permute(p);
+            sequence.digit_rev_permutation(p);
 
             let mut x = bulks::repeat_n_with(|| core::ptr::null_mut::<Complex<T>>(), p)
                 .collect_nearest();
@@ -556,9 +557,9 @@ where
                                 }).unwrap_or(Zero::zero());
                         }
                         
-                        for (x, y) in BorrowMut::<[*mut Complex<T>]>::borrow_mut(&mut x)
+                        for (x, y) in x.borrow_mut()
                             .bulk_mut()
-                            .zip(Borrow::<[Complex<T>]>::borrow(&y))
+                            .zip(y.borrow())
                         {
                             unsafe {
                                 **x = *y

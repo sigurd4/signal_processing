@@ -1,7 +1,7 @@
 use core::borrow::{Borrow, BorrowMut};
 
 use array_trait::length;
-use bulks::{AsBulk, Bulk, CollectNearest, DoubleEndedBulk, IntoBulk};
+use bulks::{AsBulk, Bulk, DoubleEndedBulk, IntoBulk};
 use num_traits::{Float, FloatConst, One, Zero};
 use num_complex::{Complex, ComplexFloat};
 
@@ -74,9 +74,8 @@ where
                 {
                     ratio_sqrt.powi(p).powi(p)
                 }
-            }).collect_nearest();
-        let mut fw = w2.borrow()
-            .bulk()
+            }).collect::<Vec<_>, _>();
+        let mut fw = w2.bulk()
             .map(Complex::inv)
             .resize(nfft, Complex::zero())
             .collect::<Vec<_>, _>();
@@ -103,7 +102,7 @@ where
         gg.idft::<Summed>();
 
         for (y, mut x) in gg.into_bulk()
-            .zip(w2.borrow())
+            .zip(w2)
             .skip(length::value::saturating_sub(n, [(); 1]))
             .map(|(gg, w)| gg*w)
             .into_iter()

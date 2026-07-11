@@ -22,7 +22,7 @@ where
         Self: Sized,
         S: SpectrumScaling
     {
-        let z = Complex::cis(-omega);
+        let z = Complex::cis(omega);
         self.dtzt::<S>(z)
     }
 }
