@@ -104,11 +104,11 @@ pub /*const*/ trait Filter
 
     fn buffer_length(&self) -> length::Value<Self::BufferLength>;
 
-    fn filter_impulse_response<T, L>(&self, len: L) -> <L::Length<()> as Nearest>::Nearest<bulks::ResizeWith<bulks::Once<T>, fn() -> T, L::Length<()>>>
+    fn filter_impulse_response<T, L>(&self, len: L) -> <L::Length<()> as Nearest>::Nearest<T>
     where
         T: ComplexFloat<Real = <Self::Coefficient as ComplexFloat>::Real> + Mul<Self::Coefficient, Output = T>,
         L: LengthValue<Length<()>: Nearest>,
-        for<'b> &'b mut <Self::BufferLength as Nearest>::Nearest<bulks::RepeatNWith<fn() -> T, Self::BufferLength>>: IntoBulk<Item = &'b mut T, IntoBulk: Bulk<MinLength = Self::BufferLength, MaxLength = Self::BufferLength>>
+        for<'b> &'b mut <Self::BufferLength as Nearest>::Nearest<T>: IntoBulk<Item = &'b mut T, IntoBulk: Bulk<MinLength = Self::BufferLength, MaxLength = Self::BufferLength>>
     {
         let buffer_len = self.buffer_length();
 
@@ -117,8 +117,9 @@ pub /*const*/ trait Filter
             .collect_nearest();
 
         let mut state = bulks::repeat_n_with(T::zero as fn() -> _, buffer_len)
-            .collect_nearest();
+            .collect_nearest()
+            .into();
         self.filter(impulse.borrow_mut() as &mut [T], &mut state);
-        impulse
+        impulse.into()
     }
 }
