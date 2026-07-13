@@ -1,7 +1,7 @@
 use core::{borrow::BorrowMut, ops::Mul};
 use std::alloc::Allocator;
 
-use array_trait::AsSlice;
+use array_trait::{AsSlice, length::Length};
 use bulks::Nearest;
 use num_traits::{One, Zero};
 
@@ -9,22 +9,55 @@ use crate::{Polynomial, domain::SpectrumDomain};
 
 impl<T, B, D> Polynomial<T, B, D>
 where
-    B: Nearest<Max<[(); 1]> = B> + ?Sized,
+    T: One + Zero,
+    B: Nearest + ?Sized,
+    [(); 1]: Length<Value = [(); 1], Max<B> = B>,
     D: SpectrumDomain
 {
     pub fn one() -> Self
-    where
-        T: One
     {
-        Self::new(core::iter::once_with(T::one()))
+        Self::new(bulks::once_with(T::one))
     }
     pub fn is_one(&self) -> bool
     where
-        T: One + Zero + PartialEq
+        Self: PartialEq
     {
-        let s = self.coefficients.as_slice()
-            .trim_zeros_front();
-        s.len() == 1 && s[0].is_one()
+        trait IsOne<T>
+        {
+            fn is_one(&self) -> bool;
+        }
+        impl<T, B, D> IsOne<T> for Polynomial<T, B, D>
+        where
+            T: One + Zero,
+            B: Nearest + ?Sized,
+            [(); 1]: Length<Value = [(); 1], Max<B> = B>,
+            D: SpectrumDomain,
+            Self: PartialEq
+        {
+            default fn is_one(&self) -> bool
+            {
+                *self == Self::one()
+            }
+        }
+        impl<T, B, D> IsOne<T> for Polynomial<T, B, D>
+        where
+            T: One + Zero + PartialEq,
+            B: Nearest + ?Sized,
+            [(); 1]: Length<Value = [(); 1], Max<B> = B>,
+            D: SpectrumDomain
+        {
+            fn is_one(&self) -> bool
+            {
+                let mut s = self.coefficients.as_slice();
+                while let Some(e) = s.last() && e.is_zero()
+                {
+                    s = &s[..s.len() - 1]
+                }
+                s.len() == 1 && s[0].is_one()
+            }
+        }
+
+        IsOne::is_one(self)
     }
     pub fn set_one(&mut self)
     {
@@ -40,7 +73,7 @@ where
             default fn set_one(&mut self)
             {
                 let slice = self.borrow_mut();
-                slice.fill(T::zero());
+                slice.fill_with(T::zero);
                 slice[0] = T::one();
             }
         }
@@ -62,7 +95,8 @@ where
 impl<T, B, D> One for Polynomial<T, B, D>
 where
     T: One + Zero,
-    B: Nearest<Max<[(); 1]> = B> + ?Sized,
+    B: Nearest + ?Sized,
+    [(); 1]: Length<Value = [(); 1], Max<B> = B>,
     D: SpectrumDomain,
     Self: Mul<Output = Self>
 {
@@ -81,3 +115,4 @@ where
         self.set_one();
     }
 }
+

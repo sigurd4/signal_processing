@@ -1,0 +1,20 @@
+use core::fmt::Debug;
+
+use bulks::Nearest;
+
+use crate::{Polynomial, domain::SpectrumDomain};
+
+impl<T, B, D> Debug for Polynomial<T, B, D>
+where
+    B: Nearest<Nearest<T>: Debug> + ?Sized,
+    D: SpectrumDomain
+{
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result
+    {
+        let Self { coefficients, domain: _ } = self;
+
+        f.debug_struct("Polynomial")
+            .field("coefficients", coefficients)
+            .finish()
+    }
+}

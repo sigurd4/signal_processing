@@ -74,24 +74,24 @@ where
     }
 }
 
-pub const trait AddAssignSpec: ~const Add<Output = Self> + Copy
+pub const trait AddAssignSpec<Rhs>: ~const Add<Rhs, Output = Self> + Copy
 {
-    fn _add_assign(&mut self, rhs: Self);
+    fn _add_assign(&mut self, rhs: Rhs);
 }
-const impl<T> AddAssignSpec for T
+const impl<T, Rhs> AddAssignSpec<Rhs> for T
 where
-    T: ~const Add<Output = Self> + Copy
+    T: ~const Add<Rhs, Output = Self> + Copy
 {
-    default fn _add_assign(&mut self, rhs: Self)
+    default fn _add_assign(&mut self, rhs: Rhs)
     {
         *self = *self + rhs
     }
 }
-const impl<T> AddAssignSpec for T
+const impl<T, Rhs> AddAssignSpec<Rhs> for T
 where
-    T: ~const Add<Output = Self> + Copy + ~const AddAssign
+    T: ~const Add<Rhs, Output = Self> + Copy + ~const AddAssign<Rhs>
 {
-    fn _add_assign(&mut self, rhs: Self)
+    fn _add_assign(&mut self, rhs: Rhs)
     {
         *self += rhs
     }

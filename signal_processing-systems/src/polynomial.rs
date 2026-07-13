@@ -1,27 +1,32 @@
-use core::{marker::{Destruct, PhantomData}, ops::{Residual, Try}};
+use core::{borrow::Borrow, fmt::{Debug, Display}, marker::{Destruct, PhantomData}, ops::{Residual, Try}};
 
-use array_trait::length::{self, Length};
-use bulks::{Bulk, CollectionAdapter, CollectionStrategy, FromBulk, IntoBulk, Nearest, ResizeWith, TryCollectionStrategy};
-use num_traits::Zero;
+use array_trait::length::{self, Length, LengthValue};
+use bulks::{Bulk, CollectionAdapter, CollectionStrategy, FromBulk, IntoBulk, Nearest, TryCollectionStrategy};
+use num_traits::{One, Signed, Zero};
 
-use crate::domain::SpectrumDomain;
+use crate::domain::{self, SpectrumDomain};
 
 moddef::moddef!(
     mod {
         add,
+        clone,
+        debug,
         default,
+        display,
         div,
         inv,
         mul,
         neg,
         one,
         pow,
+        product,
         sub,
+        sum,
         zero
     }
 );
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Copy)]
 pub struct Polynomial<T, B, D>
 where
     B: Nearest + ?Sized,
@@ -31,100 +36,178 @@ where
     domain: PhantomData<D>
 }
 
-impl<T, B, D> CollectionAdapter for Polynomial<T, B, D>
-where
-    B: Nearest + ?Sized,
-    D: SpectrumDomain
-{
-    type Elem = T;
-    type Strategy<BB, TT> = ResizeWith<BB, fn() -> BB::Item, B>
-    where
-        BB: Bulk;
-    type TryStrategy<BB, TT> = ResizeWith<BB, fn() -> BB::Item, B>
-    where
-        BB: Bulk<Item: Try<Residual: Residual<TT>>>;
-}
-const impl<T, B, D, LMIN, LMAX> CollectionStrategy<LMIN, LMAX, Polynomial<T, B, D>> for Polynomial<T, B, D>
-where
-    B: Nearest + ?Sized,
-    D: SpectrumDomain,
-    LMIN: Length<Elem = (), Min<B> = B>,
-    LMAX: Length<Elem = (), Min<B> = B>
-{
-    fn adapt<BB>(bulk: BB) -> <Self as CollectionAdapter>::Strategy<BB, Self>
-    where
-        BB: ~const Bulk<Item = <Self as CollectionAdapter>::Elem, MinLength = LMIN, MaxLength = LMAX>
-    {
-        let bulk = bulk.into_bulk();
-
-        let len = length::value::or_len(bulk.len());
-
-        bulk.resize_with(len, T::zero as fn() -> B::Item)
-    }
-}
-const impl<T, B, D, LMIN, LMAX> TryCollectionStrategy<LMIN, LMAX, Polynomial<T, B, D>> for Polynomial<T, B, D>
-where
-    B: Nearest + ?Sized,
-    D: SpectrumDomain,
-    LMIN: Length<Elem = (), Min<B> = B>,
-    LMAX: Length<Elem = (), Min<B> = B>
-{
-    fn try_adapt<BB>(bulk: BB) -> <Self as CollectionAdapter>::TryStrategy<BB, Self>
-    where
-        BB: ~const Bulk<Item: ~const Try<Output = <Self as CollectionAdapter>::Elem, Residual: ~const Residual<Self> + ~const Residual<()> + ~const Destruct> + ~const Destruct, MinLength = LMIN, MaxLength = LMAX>
-    {
-        let bulk = bulk.into_bulk();
-
-        let len = length::value::or_len(bulk.len());
-
-        fn try_zero<T>() -> T
-        where
-            T: Try<Output: Zero>
-        {
-            T::from_output(Zero::zero())
-        }
-
-        bulk.resize_with(len, try_zero as fn() -> B::Item)
-    }
-}
-
-const impl<T, B, D> FromBulk<Self> for Polynomial<T, B, D>
-where
-    B: Nearest + ?Sized,
-    D: SpectrumDomain
-{
-    fn from_bulk<I>(bulk: I) -> Self
-    where
-        I: ~const IntoBulk<IntoBulk: ~const bulks::Bulk, Item = <Self as CollectionAdapter>::Elem>,
-        Self: ~const CollectionStrategy<<I::IntoBulk as Bulk>::MinLength, <I::IntoBulk as Bulk>::MaxLength, Self>
-    {
-        Self {
-            coefficients: Self::adapt(bulk).collect_nearest(),
-            domain: PhantomData
-        }
-    }
-    fn try_from_bulk<I>(bulk: I) -> <<I::Item as Try>::Residual as Residual<Self>>::TryType
-    where
-        I: ~const IntoBulk<IntoBulk: ~const Bulk, Item: ~const Try<Output = T, Residual: ~const Residual<()> + ~const Residual<Self, TryType: ~const Try> + ~const Destruct> + ~const Destruct>,
-        Self: ~const TryCollectionStrategy<<I::IntoBulk as Bulk>::MinLength, <I::IntoBulk as Bulk>::MaxLength, Self>
-    {
-        Try::from_output(Self {
-            coefficients: Self::try_adapt(bulk).try_collect_nearest()?,
-            domain: PhantomData
-        })
-    }
-}
-
 impl<T, B, D> Polynomial<T, B, D>
 where
     B: Nearest + ?Sized,
     D: SpectrumDomain,
 {
-    pub const fn new<I>(coefficients: I) -> Self
+    pub fn new<I>(coefficients: I) -> Self
     where
+        T: Zero,
+        I: IntoBulk<Item = T, IntoBulk: Bulk<MinLength: Length<Max<B> = B>, MaxLength: Length<Max<B> = B>>>
+    {
+        Self::new_truncated(coefficients)
+    }
+    pub fn new_truncated<I>(coefficients: I) -> Self
+    where
+        T: Zero,
         I: IntoBulk<Item = T>
     {
-        coefficients.into_bulk()
-            .collect()
+        let bulk = coefficients.into_bulk();
+
+        let len = length::value::or_len::<length::Value<B>>(bulk.len());
+
+        Polynomial {
+            coefficients: bulk.resize_with(len, Zero::zero)
+                .collect(),
+            domain: PhantomData
+        }
+    }
+    pub fn truncate<N>(self, terms: N) -> Polynomial<T, N::Length<()>, D>
+    where
+        T: Zero,
+        N: LengthValue<Length<()>: Nearest>,
+        <<B as Nearest>::Nearest<T> as IntoIterator>::IntoIter: ExactSizeIterator
+    {
+        let Self { coefficients: b, domain } = self;
+
+        Polynomial {
+            coefficients: b.into_bulk()
+                .resize_with(terms, T::zero)
+                .collect(),
+            domain
+        }
+    }
+    pub fn length(&self) -> B::Value
+    {
+        length::value::or_len(self.coefficients.borrow().len())
+    }
+}
+
+impl<T, B> Polynomial<T, B, domain::S>
+where
+    T: Zero + One,
+    B: Nearest + ?Sized,
+    [(); 2]: Length<Value = [(); 2], Max<B> = B>
+{
+    pub fn s() -> Self
+    {
+        Self::new([T::zero(), T::one()])
+    }
+}
+impl<T, B> Polynomial<T, B, domain::Z>
+where
+    T: Zero + One,
+    B: Nearest + ?Sized,
+    [(); 2]: Length<Value = [(); 2], Max<B> = B>
+{
+    pub fn z() -> Self
+    {
+        Self::new([T::zero(), T::one()])
+    }
+}
+
+pub macro polynomial {
+    ($t:path[$s:ident]= {$e:expr}) => {
+        {
+            use crate::domain::s;
+            Polynomial::<$t, [(); 2], s!($s)>::$s();
+            let e: Polynomial<$t, _, s!($s)> = $e;
+            e
+        }
+    },
+    ($t:path[$s:ident]=) => {
+        {
+            use crate::domain::s;
+            Polynomial::<$t, [(); 0], s!($s)>::zero()
+        }
+    },
+    ($t:path[$s:ident]= $ss:ident) => {
+        {
+            use crate::domain::s;
+            #[allow(unused)]
+            let $s: Polynomial::<$t, [(); 2], s!($s)> = Polynomial::$s();
+            Polynomial::<$t, [(); 2], s!($ss)>::from($ss)
+        }
+    },
+    ($t:path[$s:ident]= $ss:ident^$ps:literal) => {
+        {
+            use crate::domain::s;
+            #[allow(unused)]
+            let $s: Polynomial::<$t, [(); 2], s!($s)> = Polynomial::$s();
+            num_traits::Pow::pow(Polynomial::<$t, [(); 2], s!($ss)>::from($ss), $ps as u32)
+        }
+    },
+    ($t:path[$s:ident]= -($($lhs:tt)*)^$lp:literal $($op:tt ($($rhs:tt)*))?) => {
+        -num_traits::Pow::pow(polynomial!($t[$s]= $($lhs)*), $lp as u32)$($op polynomial!($t[$s]= $($rhs)*))*
+    },
+    ($t:path[$s:ident]= -($($lhs:tt)*) $($op:tt ($($rhs:tt)*))?) => {
+        -polynomial!($t[$s]= $($lhs)*)$($op polynomial!($t[$s]= $($rhs)*))*
+    },
+    ($t:path[$s:ident]= -$lhs:tt$(^$lp:literal)? $($op:tt $rhs:tt$(^$rp:literal)?)*) => {
+        -polynomial!($t[$s]= $lhs$(^$lp)?)$($op polynomial!($t[$s]= $rhs$(^$rp)?))*
+    },
+    ($t:path[$s:ident]= $c:literal) => {
+        {
+            use crate::domain::s;
+            Polynomial::<$t, [(); 1], s!($s)>::new(
+                bulks::once(<$t as num_traits::NumCast>::from($c).unwrap())
+            )
+        }
+    },
+    ($t:path[$s:ident]= $c:literal + $ci:literal j) => {
+        {
+            use crate::domain::s;
+            Polynomial::<num_complex::Complex<<$t as num_complex::ComplexFloat>::Real>, [(); 2], s!($s)>::new(
+                [num_complex::Complex::new(<$t as num_traits::NumCast>::from($c).unwrap(), <$t as num::NumCast>::from($ci).unwrap())]
+            )
+        }
+    },
+    ($t:path[$s:ident]= $c:literal - $ci:literal j) => {
+        {
+            use crate::domain::s;
+            Polynomial::<num::Complex<<$t as num::complex::ComplexFloat>::Real>, [(); 2], s!($s)>::new(
+                [num::Complex::new(<$t as num::NumCast>::from($c).unwrap(), -<$t as num::NumCast>::from($ci).unwrap())]
+            )
+        }
+    },
+    ($t:path[$s:ident]= $ci:literal j) => {
+        {
+            use crate::domain::s;
+            Polynomial::<num::Complex<<$t as num::complex::ComplexFloat>::Real>, [(); 1], s!($s)>::new(
+                bulks::once(num_complex::Complex::new(<$t as num::NumCast>::from(0).unwrap(), <$t as num::NumCast>::from($ci).unwrap()))
+            )
+        }
+    },
+    ($t:path[$s:ident]= $c:literal^$pc:literal) => {
+        {
+            use crate::domain::s;
+            num::traits::Pow::pow(Polynomial::<$t, [(); 1], s!($s)>::new(
+                bulks::once(<$t as num::NumCast>::from($c).unwrap())
+            ), $pc as u32)
+        }
+    },
+    ($t:path[$s:ident]= ($($lhs:tt)*)^$lp:literal $($op:tt ($($rhs:tt)*))?) => {
+        num_traits::Pow::pow(polynomial!($t[$s]= $($lhs)*), $lp as u32)$($op polynomial!($t[$s]= $($rhs)*))*
+    },
+    ($t:path[$s:ident]= ($($lhs:tt)*) $($op:tt ($($rhs:tt)*))?) => {
+        polynomial!($t[$s]= $($lhs)*)$($op polynomial!($t[$s]= $($rhs)*))*
+    },
+    ($t:path[$s:ident]= $lhs:tt$(^$lp:literal)? $($op:tt $rhs:tt$(^$rp:literal)?)*) => {
+        polynomial!($t[$s]= $lhs$(^$lp)?)$($op polynomial!($t[$s]= $rhs$(^$rp)?))*
+    },
+}
+
+#[cfg(test)]
+mod test
+{
+    use crate::polynomial;
+
+    #[test]
+    fn it_works()
+    {
+        let p = polynomial!(f64[s] = -s + 1 - 2 + 2*(s^3));
+
+        println!("{p}")
     }
 }

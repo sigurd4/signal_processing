@@ -2,7 +2,7 @@
 resolver = "3"
 members = [
     "signal_processing",
-    #"signal_processing-systems",
+    "signal_processing-systems",
     "signal_processing-transforms",
     "signal_processing-fourier",
     "signal_processing-window_trait",
@@ -13,7 +13,7 @@ members = [
 ]
 
 [workspace.dependencies]
-#signal_processing-systems = { path = "signal_processing-systems" }
+signal_processing-systems = { path = "signal_processing-systems" }
 signal_processing-transforms = { path = "signal_processing-transforms" }
 signal_processing-fourier = { path = "signal_processing-fourier" }
 signal_processing-window_trait = { path = "signal_processing-window_trait" }

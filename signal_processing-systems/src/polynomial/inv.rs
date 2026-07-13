@@ -1,3 +1,5 @@
+use core::marker::PhantomData;
+
 use bulks::Nearest;
 use num_traits::{Inv, One};
 
@@ -13,6 +15,12 @@ where
 
     fn inv(self) -> Self::Output
     {
-        Tf::new(bulks::once(T::one()), self.coefficients)
+        Tf {
+            numer: Polynomial {
+                coefficients: [T::one()],
+                domain: PhantomData
+            },
+            denom: self
+        }
     }
 }

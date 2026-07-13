@@ -9,19 +9,23 @@ use crate::{Polynomial, domain::SpectrumDomain};
 
 impl<T, B, D> Polynomial<T, B, D>
 where
+    T: Zero,
     B: Nearest + ?Sized,
     D: SpectrumDomain
 {
     pub fn zero() -> Self
     {
-        Self::new(core::iter::empty())
+        Self::new_truncated(core::iter::empty())
     }
     pub fn is_zero(&self) -> bool
     where
-        T: Zero + PartialEq
+        T: Zero
     {
-        let s = self.coefficients.as_slice()
-            .trim_zeros_front();
+        let mut s = self.coefficients.as_slice();
+        while let Some(e) = s.last() && e.is_zero()
+        {
+            s = &s[..s.len() - 1]
+        }
         s.is_empty()
     }
     pub fn set_zero(&mut self)
@@ -38,7 +42,7 @@ where
             default fn set_zero(&mut self)
             {
                 let slice = self.borrow_mut();
-                slice.fill(T::zero());
+                slice.fill_with(T::zero);
             }
         }
         impl<T, A> SetZero<T> for Vec<T, A>
