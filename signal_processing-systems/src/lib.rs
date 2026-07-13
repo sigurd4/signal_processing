@@ -4,9 +4,12 @@
 #![feature(const_try)]
 #![feature(const_try_residual)]
 #![feature(const_destruct)]
+#![feature(mem_copy_fn)]
+#![feature(unwrap_infallible)]
 #![feature(decl_macro)]
 #![feature(const_ops)]
 #![feature(const_clone)]
+#![feature(iter_order_by)]
 #![feature(allocator_api)]
 #![feature(formatting_options)]
 #![feature(specialization)]
@@ -30,17 +33,17 @@ moddef::moddef!(
 
 pub mod domain
 {
-    pub trait SpectrumDomain
+    pub trait SpectralDomain
     {
 
     }
     pub enum Z {}
-    impl SpectrumDomain for Z
+    impl SpectralDomain for Z
     {
         
     }
     pub enum S {}
-    impl SpectrumDomain for S
+    impl SpectralDomain for S
     {
         
     }

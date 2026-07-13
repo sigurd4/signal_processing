@@ -1,17 +1,23 @@
-use core::{iter::Sum, ops::Add};
+use core::{iter::Sum, ops::AddAssign};
 
 use bulks::Nearest;
+use num_traits::{One, Zero};
 
-use crate::{Tf, domain::SpectrumDomain};
+use crate::{Tf, domain::SpectralDomain};
 
 impl<T1, T2, B, A, D> Sum<Tf<T1, B, A, D>> for Tf<T2, [()], [()], D>
 where
-    B: Nearest,
-    A: Nearest,
-    D: SpectrumDomain,
+    B: Nearest + ?Sized,
+    A: Nearest + ?Sized,
+    D: SpectralDomain,
+    T2: Zero + One,
+    Tf<T2, [()], [()], D>: AddAssign<Tf<T1, B, A, D>>
 {
     fn sum<I: Iterator<Item = Tf<T1, B, A, D>>>(iter: I) -> Self
     {
-        iter.fold(Tf::one(), Add::add)
+        iter.fold(Tf::new_truncated(bulks::once(T2::zero()), bulks::once(T2::one())), |mut a, b| {
+            a += b;
+            a
+        })
     }
 }

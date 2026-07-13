@@ -1,26 +1,64 @@
 use core::ops::Mul;
 
+use array_trait::length::Length;
 use bulks::Nearest;
 use num_traits::{One, Zero};
 
-use crate::{Tf, domain::SpectrumDomain, polynomial::Polynomial};
+use crate::{Tf, domain::SpectralDomain, polynomial::Polynomial};
 
 impl<T, B, A, D> Tf<T, B, A, D>
 where
-    B: Nearest,
-    A: Nearest,
+    B: Nearest + ?Sized,
+    A: Nearest + ?Sized,
+    [(); 1]: Length<Value = [(); 1], Max<B> = B, Max<A> = A>,
     T: One + Zero,
-    D: SpectrumDomain
+    D: SpectralDomain
 {
     pub fn one() -> Self
     {
-        Polynomial::one()/Polynomial::one()
+        Self {
+            numer: Polynomial::one(),
+            denom: Polynomial::one()
+        }
     }
     pub fn is_one(&self) -> bool
     where
         Self: PartialEq
     {
-        !self.numer.is_zero() && !self.denom.is_zero() && self.denom == self.numer
+        trait IsOne<T>
+        {
+            fn is_one(&self) -> bool;
+        }
+        impl<T, B, A, D> IsOne<T> for Tf<T, B, A, D>
+        where
+            T: One + Zero,
+            B: Nearest + ?Sized,
+            A: Nearest + ?Sized,
+            [(); 1]: Length<Value = [(); 1], Max<B> = B, Max<A> = A>,
+            D: SpectralDomain,
+            Self: PartialEq
+        {
+            default fn is_one(&self) -> bool
+            {
+                *self == Self::one()
+            }
+        }
+        impl<T, B, A, D> IsOne<T> for Tf<T, B, A, D>
+        where
+            T: One + Zero + PartialEq,
+            B: Nearest + ?Sized,
+            A: Nearest + ?Sized,
+            [(); 1]: Length<Value = [(); 1], Max<B> = B, Max<A> = A>,
+            D: SpectralDomain,
+            Self: PartialEq
+        {
+            fn is_one(&self) -> bool
+            {
+                !self.numer.is_zero() && !self.denom.is_zero() && self.denom == self.numer
+            }
+        }
+
+        IsOne::is_one(self)
     }
     pub fn set_one(&mut self)
     {
@@ -30,10 +68,11 @@ where
 }
 impl<T, B, A, D> One for Tf<T, B, A, D>
 where
-    B: Nearest,
-    A: Nearest,
+    B: Nearest + ?Sized,
+    A: Nearest + ?Sized,
+    [(); 1]: Length<Value = [(); 1], Max<B> = B, Max<A> = A>,
     T: One + Zero,
-    D: SpectrumDomain,
+    D: SpectralDomain,
     Self: Mul<Output = Self>
 {
     fn one() -> Self

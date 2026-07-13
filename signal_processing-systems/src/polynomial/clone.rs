@@ -1,13 +1,38 @@
-use core::marker::Destruct;
+use core::borrow::Borrow;
 
-use bulks::Nearest;
+use bulks::{AsBulk, Bulk, Nearest};
 
-use crate::{Polynomial, domain::SpectrumDomain};
+use crate::{Polynomial, domain::SpectralDomain};
 
-const impl<T, B, D> Clone for Polynomial<T, B, D>
+impl<T, B, D> Clone for Polynomial<T, B, D>
 where
-    B: Nearest<Nearest<T>: ~const Clone + ~const Destruct> + ?Sized,
-    D: SpectrumDomain
+    T: Clone,
+    B: Nearest + ?Sized,
+    D: SpectralDomain
+{
+    default fn clone(&self) -> Self
+    {
+        let len = self.length();
+        let Self { coefficients, domain } = self;
+        Self {
+            coefficients: coefficients.borrow()
+                .bulk()
+                .map(Clone::clone)
+                .resize_with(len, || panic!())
+                .collect(),
+            domain: *domain
+        }
+    }
+    default fn clone_from(&mut self, source: &Self)
+    {
+        *self = source.clone()
+    }
+}
+impl<T, B, D> Clone for Polynomial<T, B, D>
+where
+    T: Clone,
+    B: Nearest<Nearest<T>: Clone> + ?Sized,
+    D: SpectralDomain
 {
     fn clone(&self) -> Self
     {
@@ -18,8 +43,6 @@ where
         }
     }
     fn clone_from(&mut self, source: &Self)
-    where
-        Self: ~const Destruct
     {
         let Self { coefficients, domain: _ } = source;
         self.coefficients.clone_from(coefficients);

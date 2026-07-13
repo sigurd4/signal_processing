@@ -1,10 +1,10 @@
 use core::{borrow::BorrowMut, ops::{Add, AddAssign}};
 
 use array_trait::length;
-use bulks::{AsBulk, Bulk, IntoBulk, Nearest};
+use bulks::{Bulk, IntoBulk, Nearest};
 use num_traits::Zero;
 
-use crate::{OverlayLength, Polynomial, domain::SpectrumDomain, util::AddAssignSpec};
+use crate::{OverlayLength, Polynomial, domain::SpectralDomain, util::AddAssignSpec};
 
 impl<T1, T2, T3, B1, B2, D> Add<Polynomial<T2, B2, D>> for Polynomial<T1, B1, D>
 where
@@ -14,7 +14,7 @@ where
     T1: Into<T3>,
     T2: Into<T3>,
     T3: Zero,
-    D: SpectrumDomain,
+    D: SpectralDomain,
     <<B1 as Nearest>::Nearest<T1> as IntoIterator>::IntoIter: ExactSizeIterator,
     <<B2 as Nearest>::Nearest<T2> as IntoIterator>::IntoIter: ExactSizeIterator
 {
@@ -41,8 +41,7 @@ where
     B1: Nearest<Max<B2> = B1> + ?Sized,
     B2: Nearest + ?Sized,
     T1: Add<T2, Output = T1> + Copy,
-    D: SpectrumDomain,
-    <<B2 as Nearest>::Nearest<T2> as IntoIterator>::IntoIter: ExactSizeIterator
+    D: SpectralDomain
 {
     fn add_assign(&mut self, rhs: Polynomial<T2, B2, D>)
     {
@@ -50,7 +49,7 @@ where
         let Polynomial { coefficients: rhs, domain: _ } = rhs;
 
         lhs.borrow_mut()
-            .bulk_mut()
+            .iter_mut()
             .zip(rhs)
             .for_each(|(lhs, rhs)| lhs._add_assign(rhs))
     }

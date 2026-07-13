@@ -5,13 +5,13 @@ use array_trait::AsSlice;
 use bulks::Nearest;
 use num_traits::Zero;
 
-use crate::{Polynomial, domain::SpectrumDomain};
+use crate::{Polynomial, domain::SpectralDomain};
 
 impl<T, B, D> Polynomial<T, B, D>
 where
     T: Zero,
     B: Nearest + ?Sized,
-    D: SpectrumDomain
+    D: SpectralDomain
 {
     pub fn zero() -> Self
     {
@@ -63,7 +63,7 @@ impl<T, B, D> Zero for Polynomial<T, B, D>
 where
     T: Zero,
     B: Nearest + ?Sized,
-    D: SpectrumDomain,
+    D: SpectralDomain,
     Self: Add<Output = Self>
 {
     fn zero() -> Self

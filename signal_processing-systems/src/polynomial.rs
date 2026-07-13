@@ -1,15 +1,16 @@
-use core::{borrow::Borrow, fmt::{Debug, Display}, marker::{Destruct, PhantomData}, ops::{Residual, Try}};
+use core::{borrow::Borrow, marker::PhantomData};
 
 use array_trait::length::{self, Length, LengthValue};
-use bulks::{Bulk, CollectionAdapter, CollectionStrategy, FromBulk, IntoBulk, Nearest, TryCollectionStrategy};
-use num_traits::{One, Signed, Zero};
+use bulks::{Bulk, IntoBulk, Nearest};
+use num_traits::{One, Zero};
 
-use crate::domain::{self, SpectrumDomain};
+use crate::domain::{self, SpectralDomain};
 
 moddef::moddef!(
     mod {
         add,
         clone,
+        cmp,
         debug,
         default,
         display,
@@ -30,16 +31,16 @@ moddef::moddef!(
 pub struct Polynomial<T, B, D>
 where
     B: Nearest + ?Sized,
-    D: SpectrumDomain
+    D: SpectralDomain
 {
     pub coefficients: B::Nearest<T>,
-    domain: PhantomData<D>
+    pub(crate) domain: PhantomData<D>
 }
 
 impl<T, B, D> Polynomial<T, B, D>
 where
     B: Nearest + ?Sized,
-    D: SpectrumDomain,
+    D: SpectralDomain,
 {
     pub fn new<I>(coefficients: I) -> Self
     where

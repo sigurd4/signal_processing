@@ -4,14 +4,14 @@ use bulks::Nearest;
 use num_integer::Integer;
 use num_traits::{One, Pow, Unsigned, Zero};
 
-use crate::{Polynomial, domain::SpectrumDomain};
+use crate::{Polynomial, domain::SpectralDomain};
 
 impl<T, B, D, I> Pow<I> for Polynomial<T, B, D>
 where
     T: Clone + One + Zero + Copy,
     B: Nearest + ?Sized,
     I: Unsigned + Integer + BitAnd<I, Output = I> + Shr<usize, Output = I> + Copy,
-    D: SpectrumDomain
+    D: SpectralDomain
 {
     type Output = Polynomial<T, [()], D>;
 

@@ -1,24 +1,27 @@
 use core::ops::Add;
 
+use array_trait::length::Length;
 use bulks::Nearest;
 use num_traits::{One, Zero};
 
-use crate::{Tf, domain::SpectrumDomain, polynomial::Polynomial};
+use crate::{Tf, domain::SpectralDomain, polynomial::Polynomial};
 
 impl<T, B, A, D> Tf<T, B, A, D>
 where
-    B: Nearest,
-    A: Nearest,
+    B: Nearest + ?Sized,
+    A: Nearest + ?Sized,
+    [(); 1]: Length<Value = [(); 1], Max<A> = A>,
     T: One + Zero,
-    D: SpectrumDomain
+    D: SpectralDomain
 {
     pub fn zero() -> Self
     {
-        Polynomial::zero()/Polynomial::one()
+        Self {
+            numer: Polynomial::zero(),
+            denom: Polynomial::one()
+        }
     }
     pub fn is_zero(&self) -> bool
-    where
-        Self: PartialEq
     {
         self.numer.is_zero() && !self.denom.is_zero()
     }
@@ -32,8 +35,9 @@ impl<T, B, A, D> Zero for Tf<T, B, A, D>
 where
     B: Nearest,
     A: Nearest,
+    [(); 1]: Length<Value = [(); 1], Max<A> = A>,
     T: One + Zero,
-    D: SpectrumDomain,
+    D: SpectralDomain,
     Self: Add<Output = Self>
 {
     fn zero() -> Self

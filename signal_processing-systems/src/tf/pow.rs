@@ -1,47 +1,60 @@
-use core::ops::{BitAnd, Shr};
+use core::{marker::PhantomData, ops::{BitAnd, Shr}};
 
-use bulks::{Bulk, IntoBulk, Nearest};
+use bulks::Nearest;
 use num_integer::Integer;
-use num_traits::{One, Pow};
+use num_traits::{Inv, One, Pow, Zero};
 
-use crate::{Tf, domain::SpectrumDomain};
+use crate::{Polynomial, Tf, domain::SpectralDomain};
 
 impl<T, B, A, D, I> Pow<I> for Tf<T, B, A, D>
 where
-    B: Nearest,
-    A: Nearest,
+    T: Clone + One + Copy + Zero,
+    B: Nearest + ?Sized,
+    A: Nearest + ?Sized,
     I: Integer + BitAnd<I, Output = I> + Shr<usize, Output = I> + Copy,
-    D: SpectrumDomain
+    D: SpectralDomain
 {
     type Output = Tf<T, [()], [()], D>;
 
     fn pow(self, mut n: I) -> Self::Output
     {
+        let x = Tf {
+            numer: Polynomial {
+                coefficients: self.numer.coefficients.into_iter()
+                    .collect(),
+                domain: PhantomData
+            },
+            denom: Polynomial {
+                coefficients: self.denom.coefficients.into_iter()
+                    .collect(),
+                domain: PhantomData
+            }
+        };
         let mut x = if n < I::zero()
         {
-            Tf {
-                numer: self.denom.coefficients.into_bulk()
-                    .collect(),
-                denom: self.numer.coefficients.into_bulk()
-                    .collect()
-            }
+            x.inv()
         }
         else
         {
-            Tf {
-                numer: self.numer.coefficients.into_bulk()
-                    .collect(),
-                denom: self.denom.coefficients.into_bulk()
-                    .collect()
-            }
+            x
         };
+        x.simplify();
         let mut r = if (n & I::one()) == I::one()
         {
             x.clone()
         }
         else
         {
-            One::one()
+            Tf {
+                numer: Polynomial {
+                    coefficients: vec![T::one()],
+                    domain: PhantomData
+                },
+                denom: Polynomial {
+                    coefficients: vec![T::one()],
+                    domain: PhantomData
+                }
+            }
         };
     
         let two = I::one() + I::one();
@@ -52,10 +65,10 @@ where
             {
                 break;
             }
-            x = x.as_view()*x.as_view();
+            x *= x.clone();
             if (n & I::one()) == I::one()
             {
-                r = r*x.as_view();
+                r *= x.clone();
             }
         }
     

@@ -4,7 +4,7 @@ use array_trait::length;
 use bulks::{AsBulk, Bulk, Nearest};
 use num_traits::Zero;
 
-use crate::{ConvolveLength, Polynomial, domain::SpectrumDomain};
+use crate::{ConvolveLength, Polynomial, domain::SpectralDomain};
 
 impl<T1, T2, T3, B1, B2, D> Mul<Polynomial<T2, B2, D>> for Polynomial<T1, B1, D>
 where
@@ -13,7 +13,7 @@ where
     T1: Mul<T2, Output = T3> + Copy,
     T2: Copy,
     T3: Zero,
-    D: SpectrumDomain,
+    D: SpectralDomain,
 {
     type Output = Polynomial<T3, ConvolveLength<B1, B2>, D>;
 
@@ -44,7 +44,7 @@ where
     B2: Nearest + ?Sized,
     T1: Mul<T2, Output = T1> + Copy + Zero,
     T2: Copy,
-    D: SpectrumDomain,
+    D: SpectralDomain,
 {
     fn mul_assign(&mut self, rhs: Polynomial<T2, B2, D>)
     {
