@@ -15,6 +15,7 @@ moddef::moddef!(
         permute
     },
     flat(pub) mod {
+        analytic,
         czt,
         dct_2d for cfg(feature = "ndarray"),
         dct,

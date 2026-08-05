@@ -107,7 +107,7 @@ where
     }
 }
 
-pub(crate) const trait Collection<T> = ~const IntoBulk<Item = T>
+pub const trait Collection<T> = ~const IntoBulk<Item = T>
     + ~const AsBulk
     + ~const AsSlice<Elem = T>
     + ~const AsRef<[T]>

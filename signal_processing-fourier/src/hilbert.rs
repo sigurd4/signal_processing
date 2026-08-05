@@ -1,5 +1,6 @@
 use core::borrow::BorrowMut;
 
+use num_traits::Zero;
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
@@ -50,10 +51,11 @@ where
             .map(|x| *x)
             .dft::<Summed>();
 
-        let (y1, y2) = (y.borrow_mut() as &mut [Complex<_>])
+        let (y0, y12) = (y.borrow_mut() as &mut [Complex<_>])
             .bulk_mut()
-            .skip([(); 1])
-            .split_at(n_half);
+            .split_at([(); 1]);
+        let (y1, y2) = y12.split_at(n_half);
+        y0.for_each(|y| y.set_zero());
         y1.for_each(|y| y._mul_assign(-Complex::i()));
         y2.for_each(|y| y._mul_assign(Complex::i()));
         
