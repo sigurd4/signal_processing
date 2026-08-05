@@ -10,7 +10,7 @@ use crate::{Temp, util::{self, AddAssignSpec, MulAssignSpec}};
 
 pub fn fft_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>)
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -54,7 +54,7 @@ where
 
 pub fn partial_fft_unscaled<B, T, const I: bool, M>(temp: &mut Temp<B, Complex<T>>, m: M)
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static,
     M: LengthValue
@@ -70,7 +70,7 @@ where
             .skip(k)
             .step_by(m)
         {
-            scratch_space[i] = *x.borrow();
+            scratch_space[i] = *x;
             i += 1;
         }
     }
@@ -81,7 +81,7 @@ where
 
 pub fn fft_radix2_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -104,7 +104,7 @@ where
                     let mut w = Complex::<T>::one();
                     for j in 0..m/2
                     {
-                        let [mut x1, mut x2] = sequence.bulk_mut()
+                        let [x1, x2] = sequence.bulk_mut()
                             .skip(k + j)
                             .step_by(m/2)
                             .map(Some)
@@ -112,11 +112,11 @@ where
                             .try_collect_array()
                             .unwrap();
 
-                        let p = *x1.borrow();
-                        let q = w**x2.borrow();
+                        let p = *x1;
+                        let q = w**x2;
 
-                        *x1.borrow_mut() = p + q;
-                        *x2.borrow_mut() = p - q;
+                        *x1 = p + q;
+                        *x2 = p - q;
                         w._mul_assign(wm);
                     }
                 }
@@ -140,7 +140,7 @@ where
             let p = x[0][k];
             let q = wn_pk*x[1][k];
 
-            let [mut x1, mut x2] = sequence.bulk_mut()
+            let [x1, x2] = sequence.bulk_mut()
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
@@ -148,8 +148,8 @@ where
                 .try_collect_array()
                 .unwrap();
             
-            *x1.borrow_mut() = p + q;
-            *x2.borrow_mut() = p - q;
+            *x1 = p + q;
+            *x2 = p - q;
 
             wn_pk._mul_assign(wn);
         }
@@ -160,7 +160,7 @@ where
 
 pub fn fft_radix3_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -189,7 +189,7 @@ where
                     let mut w = Complex::one();
                     for j in 0..m/P
                     {
-                        let [mut x1, mut x2, mut x3] = sequence.bulk_mut()
+                        let [x1, x2, x3] = sequence.bulk_mut()
                             .skip(k + j)
                             .step_by(m/P)
                             .map(Some)
@@ -197,13 +197,13 @@ where
                             .try_collect_array()
                             .unwrap();
                             
-                        let p = *x1.borrow() + (*x2.borrow() + *x3.borrow()*w)*w;
-                        let q = *x1.borrow() + (*x2.borrow()*w3 + *x3.borrow()*w3_p2*w)*w;
-                        let r = *x1.borrow() + (*x2.borrow()*w3_p2 + *x3.borrow()*w3*w)*w;
+                        let p = *x1 + (*x2 + *x3*w)*w;
+                        let q = *x1 + (*x2*w3 + *x3*w3_p2*w)*w;
+                        let r = *x1 + (*x2*w3_p2 + *x3*w3*w)*w;
 
-                        *x1.borrow_mut() = p;
-                        *x2.borrow_mut() = q;
-                        *x3.borrow_mut() = r;
+                        *x1 = p;
+                        *x2 = q;
+                        *x3 = r;
                         
                         w._mul_assign(wm);
                     }
@@ -234,16 +234,16 @@ where
             let q = *x1 + (*x2*w3 + *x3*w3_p2*w)*w;
             let r = *x1 + (*x2*w3_p2 + *x3*w3*w)*w;
 
-            let [mut x1, mut x2, mut x3] = sequence.bulk_mut()
+            let [x1, x2, x3] = sequence.bulk_mut()
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
                 .resize_with([(); 3], || None)
                 .try_collect_array()
                 .unwrap();
-            *x1.borrow_mut() = p;
-            *x2.borrow_mut() = q;
-            *x3.borrow_mut() = r;
+            *x1 = p;
+            *x2 = q;
+            *x3 = r;
 
             w._mul_assign(wn);
         }
@@ -254,7 +254,7 @@ where
 
 pub fn fft_radix5_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -285,7 +285,7 @@ where
                     let mut w = Complex::one();
                     for j in 0..m/P
                     {
-                        let [mut x1, mut x2, mut x3, mut x4, mut x5] = sequence.bulk_mut()
+                        let [x1, x2, x3, x4, x5] = sequence.bulk_mut()
                             .skip(k + j)
                             .step_by(m/P)
                             .map(Some)
@@ -293,17 +293,17 @@ where
                             .try_collect_array()
                             .unwrap();
 
-                        let p = *x1.borrow() + (*x2.borrow() + (*x3.borrow() + (*x4.borrow() + *x5.borrow()*w)*w)*w)*w;
-                        let q = *x1.borrow() + (*x2.borrow()*w5 + (*x3.borrow()*w5_p2 + (*x4.borrow()*w5_p3 + *x5.borrow()*w5_p4*w)*w)*w)*w;
-                        let r = *x1.borrow() + (*x2.borrow()*w5_p2 + (*x3.borrow()*w5_p4 + (*x4.borrow()*w5 + *x5.borrow()*w5_p3*w)*w)*w)*w;
-                        let s = *x1.borrow() + (*x2.borrow()*w5_p3 + (*x3.borrow()*w5 + (*x4.borrow()*w5_p4 + *x5.borrow()*w5_p2*w)*w)*w)*w;
-                        let t = *x1.borrow() + (*x2.borrow()*w5_p4 + (*x3.borrow()*w5_p3 + (*x4.borrow()*w5_p2 + *x5.borrow()*w5*w)*w)*w)*w;
+                        let p = *x1 + (*x2 + (*x3 + (*x4 + *x5*w)*w)*w)*w;
+                        let q = *x1 + (*x2*w5 + (*x3*w5_p2 + (*x4*w5_p3 + *x5*w5_p4*w)*w)*w)*w;
+                        let r = *x1 + (*x2*w5_p2 + (*x3*w5_p4 + (*x4*w5 + *x5*w5_p3*w)*w)*w)*w;
+                        let s = *x1 + (*x2*w5_p3 + (*x3*w5 + (*x4*w5_p4 + *x5*w5_p2*w)*w)*w)*w;
+                        let t = *x1 + (*x2*w5_p4 + (*x3*w5_p3 + (*x4*w5_p2 + *x5*w5*w)*w)*w)*w;
 
-                        *x1.borrow_mut() = p;
-                        *x2.borrow_mut() = q;
-                        *x3.borrow_mut() = r;
-                        *x4.borrow_mut() = s;
-                        *x5.borrow_mut() = t;
+                        *x1 = p;
+                        *x2 = q;
+                        *x3 = r;
+                        *x4 = s;
+                        *x5 = t;
                         
                         w._mul_assign(wm);
                     }
@@ -338,7 +338,7 @@ where
             let s = *x1 + (*x2*w5_p3 + (*x3*w5 + (*x4*w5_p4 + *x5*w5_p2*w)*w)*w)*w;
             let t = *x1 + (*x2*w5_p4 + (*x3*w5_p3 + (*x4*w5_p2 + *x5*w5*w)*w)*w)*w;
 
-            let [mut x1, mut x2, mut x3, mut x4, mut x5] = sequence.bulk_mut()
+            let [x1, x2, x3, x4, x5] = sequence.bulk_mut()
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
@@ -346,11 +346,11 @@ where
                 .try_collect_array()
                 .unwrap();
             
-            *x1.borrow_mut() = p;
-            *x2.borrow_mut() = q;
-            *x3.borrow_mut() = r;
-            *x4.borrow_mut() = s;
-            *x5.borrow_mut() = t;
+            *x1 = p;
+            *x2 = q;
+            *x3 = r;
+            *x4 = s;
+            *x5 = t;
 
             w._mul_assign(wn);
         }
@@ -361,7 +361,7 @@ where
 
 pub fn fft_radix7_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -394,7 +394,7 @@ where
                     let mut w = Complex::one();
                     for j in 0..m/P
                     {
-                        let [mut x1, mut x2, mut x3, mut x4, mut x5, mut x6, mut x7] = sequence.bulk_mut()
+                        let [x1, x2, x3, x4, x5, x6, x7] = sequence.bulk_mut()
                             .skip(k + j)
                             .step_by(m/P)
                             .map(Some)
@@ -402,21 +402,21 @@ where
                             .try_collect_array()
                             .unwrap();
 
-                        let p = *x1.borrow() + (*x2.borrow() + (*x3.borrow() + (*x4.borrow() + (*x5.borrow() + (*x6.borrow() + *x7.borrow()*w)*w)*w)*w)*w)*w;
-                        let q = *x1.borrow() + (*x2.borrow()*w7 + (*x3.borrow()*w7_p2 + (*x4.borrow()*w7_p3 + (*x5.borrow()*w7_p4 + (*x6.borrow()*w7_p5 + *x7.borrow()*w7_p6*w)*w)*w)*w)*w)*w;
-                        let r = *x1.borrow() + (*x2.borrow()*w7_p2 + (*x3.borrow()*w7_p4 + (*x4.borrow()*w7_p6 + (*x5.borrow()*w7 + (*x6.borrow()*w7_p3 + *x7.borrow()*w7_p5*w)*w)*w)*w)*w)*w;
-                        let s = *x1.borrow() + (*x2.borrow()*w7_p3 + (*x3.borrow()*w7_p6 + (*x4.borrow()*w7_p2 + (*x5.borrow()*w7_p5 + (*x6.borrow()*w7 + *x7.borrow()*w7_p4*w)*w)*w)*w)*w)*w;
-                        let t = *x1.borrow() + (*x2.borrow()*w7_p4 + (*x3.borrow()*w7 + (*x4.borrow()*w7_p5 + (*x5.borrow()*w7_p2 + (*x6.borrow()*w7_p6 + *x7.borrow()*w7_p3*w)*w)*w)*w)*w)*w;
-                        let u = *x1.borrow() + (*x2.borrow()*w7_p5 + (*x3.borrow()*w7_p3 + (*x4.borrow()*w7 + (*x5.borrow()*w7_p6 + (*x6.borrow()*w7_p4 + *x7.borrow()*w7_p2*w)*w)*w)*w)*w)*w;
-                        let v = *x1.borrow() + (*x2.borrow()*w7_p6 + (*x3.borrow()*w7_p5 + (*x4.borrow()*w7_p4 + (*x5.borrow()*w7_p3 + (*x6.borrow()*w7_p2 + *x7.borrow()*w7*w)*w)*w)*w)*w)*w;
+                        let p = *x1 + (*x2 + (*x3 + (*x4 + (*x5 + (*x6 + *x7*w)*w)*w)*w)*w)*w;
+                        let q = *x1 + (*x2*w7 + (*x3*w7_p2 + (*x4*w7_p3 + (*x5*w7_p4 + (*x6*w7_p5 + *x7*w7_p6*w)*w)*w)*w)*w)*w;
+                        let r = *x1 + (*x2*w7_p2 + (*x3*w7_p4 + (*x4*w7_p6 + (*x5*w7 + (*x6*w7_p3 + *x7*w7_p5*w)*w)*w)*w)*w)*w;
+                        let s = *x1 + (*x2*w7_p3 + (*x3*w7_p6 + (*x4*w7_p2 + (*x5*w7_p5 + (*x6*w7 + *x7*w7_p4*w)*w)*w)*w)*w)*w;
+                        let t = *x1 + (*x2*w7_p4 + (*x3*w7 + (*x4*w7_p5 + (*x5*w7_p2 + (*x6*w7_p6 + *x7*w7_p3*w)*w)*w)*w)*w)*w;
+                        let u = *x1 + (*x2*w7_p5 + (*x3*w7_p3 + (*x4*w7 + (*x5*w7_p6 + (*x6*w7_p4 + *x7*w7_p2*w)*w)*w)*w)*w)*w;
+                        let v = *x1 + (*x2*w7_p6 + (*x3*w7_p5 + (*x4*w7_p4 + (*x5*w7_p3 + (*x6*w7_p2 + *x7*w7*w)*w)*w)*w)*w)*w;
 
-                        *x1.borrow_mut() = p;
-                        *x2.borrow_mut() = q;
-                        *x3.borrow_mut() = r;
-                        *x4.borrow_mut() = s;
-                        *x5.borrow_mut() = t;
-                        *x6.borrow_mut() = u;
-                        *x7.borrow_mut() = v;
+                        *x1 = p;
+                        *x2 = q;
+                        *x3 = r;
+                        *x4 = s;
+                        *x5 = t;
+                        *x6 = u;
+                        *x7 = v;
                         
                         w._mul_assign(wm);
                     }
@@ -455,7 +455,7 @@ where
             let u = *x1 + (*x2*w7_p5 + (*x3*w7_p3 + (*x4*w7 + (*x5*w7_p6 + (*x6*w7_p4 + *x7*w7_p2*w)*w)*w)*w)*w)*w;
             let v = *x1 + (*x2*w7_p6 + (*x3*w7_p5 + (*x4*w7_p4 + (*x5*w7_p3 + (*x6*w7_p2 + *x7*w7*w)*w)*w)*w)*w)*w;
 
-            let [mut x1, mut x2, mut x3, mut x4, mut x5, mut x6, mut x7]: [_; _] = sequence.bulk_mut()
+            let [x1, x2, x3, x4, x5, x6, x7]: [_; _] = sequence.bulk_mut()
                 .skip(k)
                 .step_by(ldiv)
                 .map(Some)
@@ -463,13 +463,13 @@ where
                 .try_collect_array()
                 .unwrap();
 
-            *x1.borrow_mut() = p;
-            *x2.borrow_mut() = q;
-            *x3.borrow_mut() = r;
-            *x4.borrow_mut() = s;
-            *x5.borrow_mut() = t;
-            *x6.borrow_mut() = u;
-            *x7.borrow_mut() = v;
+            *x1 = p;
+            *x2 = q;
+            *x3 = r;
+            *x4 = s;
+            *x5 = t;
+            *x6 = u;
+            *x7 = v;
 
             w._mul_assign(wn);
         }
@@ -480,7 +480,7 @@ where
 
 pub fn fft_radix_p_unscaled<B, T, P, const I: bool>(temp: &mut Temp<B, Complex<T>>, p: P) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static,
     P: LengthValue<Length<()>: Nearest>
@@ -535,12 +535,12 @@ where
                     for (j, ()) in bulks::repeat_n((), mp)
                         .enumerate()
                     {
-                        for (mut r, x) in sequence.bulk_mut()
+                        for (r, x) in sequence.bulk_mut()
                             .skip(k + j)
                             .step_by(mp)
                             .zip(x.borrow_mut() as &mut [*mut Complex<T>])
                         {
-                            *x = r.borrow_mut() as *mut _
+                            *x = r as *mut _
                         }
 
                         for (i, y) in y.borrow_mut()
@@ -608,12 +608,12 @@ where
                     });
             }
 
-            for (mut x, y) in sequence.bulk_mut()
+            for (x, y) in sequence.bulk_mut()
                 .skip(k)
                 .step_by(m)
                 .zip(y.borrow())
             {
-                *x.borrow_mut() = *y
+                *x = *y
             }
             
             w._mul_assign(wn);
@@ -625,7 +625,7 @@ where
 
 pub fn fft_radix_n_sqrt_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -640,7 +640,7 @@ where
 
 pub fn dft_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>)
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
@@ -661,14 +661,14 @@ where
 
     sequence.bulk_mut()
         .zip(scratch_space.borrow_mut())
-        .for_each(|(mut src, dst)| { *dst = core::mem::replace(src.borrow_mut(), Zero::zero()); });
+        .for_each(|(src, dst)| { *dst = core::mem::replace(src, Zero::zero()); });
         
     sequence.bulk_mut()
-        .for_each(|mut y| {
+        .for_each(|y| {
             let mut wnki = Complex::one();
             (*scratch_space).bulk()
                 .for_each(|x| {
-                    y.borrow_mut()._add_assign(*x*wnki);
+                    y._add_assign(*x*wnki);
                     wnki._mul_assign(wnk);
                 });
             wnk._mul_assign(wn);

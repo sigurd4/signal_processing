@@ -1,46 +1,84 @@
-use core::borrow::{Borrow, BorrowMut};
-
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst};
-use crate::{Dft, Permute, SpectrumScaling, util::TruncateIm};
+use crate::{Dft, Permute, SpectrumScaling, util::{CollectNearestFloat, Collection, IntoComplex, TruncateIm}};
 
-/// Discrete Hartley transform
-pub trait Dht<T>: Permute<T>
+fn hartley_point<T>(x: Complex<T>) -> T
 where
-    T: ComplexFloat
+    T: Float
 {
-    /// Discrete Hartley transform
-    fn dht<S>(&mut self)
+    x.re - x.im
+}
+
+pub trait Dht: IntoBulk<Item: ComplexFloat>
+{
+    type Output: DhtInplace + Collection<<Self::Item as ComplexFloat>::Real>;
+
+    #[must_use]
+    fn dht<S>(self) -> Self::Output
     where
         S: SpectrumScaling;
-    fn idht<S>(&mut self)
+    #[must_use]
+    fn idht<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+}
+/// Discrete Hartley transform
+pub trait DhtInplace: Permute
+{
+    /// Discrete Hartley transform
+    fn dht_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn idht_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
-        self.dht::<S::Inverse>();
+        self.dht_inplace::<S::Inverse>();
     }
 }
-impl<B, T> Dht<T> for B
+impl<B, T> Dht for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<T>>,
-    B: ?Sized,
+    B: IntoBulk<Item: ComplexFloat<Real = T>>,
     T: Float + FloatConst + 'static
 {
-    fn dht<S>(&mut self)
+    type Output = <bulks::Map<<<B as Dft>::Output as IntoBulk>::IntoBulk, fn(Complex<T>) -> T> as CollectNearestFloat>::Output;
+
+    fn dht<S>(self) -> Self::Output
     where
         S: SpectrumScaling
     {
-        let mut y = (*self).bulk_mut()
-            .map(|x| Complex { re: x.borrow().re(), im: x.borrow().im() })
-            .collect::<Vec<_>, _>();
-        y.dft::<S>();
+        self.dft::<S>()
+            .into_bulk()
+            .map(hartley_point as fn(_) -> _)
+            .collect_nearest_float()
+    }
+    fn idht<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        self.dht::<S::Inverse>()
+    }
+}
+impl<B, T> DhtInplace for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
+    B: ?Sized,
+    T: ComplexFloat<Real: 'static>
+{
+    fn dht_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling
+    {
+        let y = (*unsafe {(self as *mut Self).as_mut_unchecked()})
+            .bulk_mut()
+            .map(|x| IntoComplex::into_complex(*x))
+            .dft::<S>();
 
-        for (y, mut x) in y.into_iter()
+        for (y, x) in y.into_iter()
             .zip(self.bulk_mut())
         {
-            let y = y.re - y.im;
-            *x.borrow_mut() = <T as TruncateIm>::from_real(y)
+            *x = <T as TruncateIm>::from_real(hartley_point(y))
         }
     }
 }
@@ -64,8 +102,7 @@ mod test
         
         let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
 
-        let mut xf = x;
-        xf.dht::<Summed>();
+        let xf = x.dht::<Summed>();
 
         let w = (0.0..TAU).linspace_array::<N>();
 
@@ -82,9 +119,7 @@ mod test
             .map(|x| x as f32)
             .collect_array();
 
-        let mut b = a;
-        b.dht::<S>();
-        b.idht::<S>();
+        let b = a.dht::<S>().idht::<S>();
 
         assert!(tests::approx_eq(&a, &b, 1e-5))
     }
@@ -112,8 +147,7 @@ mod test
             .map(|x| x as f32)
             .collect_array();
 
-        let mut b = a;
-        b.dht::<Summed>();
+        let b = a.dht::<Summed>();
 
         println!("{b:?}")
     }

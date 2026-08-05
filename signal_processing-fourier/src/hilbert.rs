@@ -1,47 +1,64 @@
-use core::borrow::{Borrow, BorrowMut};
+use core::borrow::BorrowMut;
 
 use array_trait::length;
-use bulks::{AsBulk, Bulk, CollectNearest, IntoBulk};
+use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
-use crate::{Dft, Permute, scaling::Summed, util::{IntoComplex, MulAssignSpec, TruncateIm}};
+use crate::{Dft, Permute, scaling::Summed, util::{CollectNearestFloat, Collection, MulAssignSpec, TruncateIm}};
 
+pub trait Hilbert: IntoBulk<Item: ComplexFloat>
+{
+    type Output: HilbertInplace + Collection<Self::Item>;
+
+    #[must_use]
+    fn hilbert(self) -> Self::Output;
+}
 /// Discrete Hilbert transform
-pub trait Hilbert<T>: Permute<T>
-where
-    T: ComplexFloat
+pub trait HilbertInplace: Permute
 {
     /// Discrete Hilbert transform
-    fn hilbert(&mut self);
+    fn hilbert_inplace(&mut self);
 }
-impl<B, T> Hilbert<T> for B
+
+impl<B, T> Hilbert for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<T>, IntoBulk: CollectNearest>,
+    B: IntoBulk<Item = T>,
+    T: ComplexFloat + 'static
+{
+    type Output = <B::IntoBulk as CollectNearestFloat>::Output;
+
+    fn hilbert(self) -> Self::Output
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.hilbert_inplace();
+        y
+    }
+}
+impl<B, T> HilbertInplace for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
     B: ?Sized,
     T: ComplexFloat + 'static
 {
-    fn hilbert(&mut self)
+    fn hilbert_inplace(&mut self)
     {
         let n = self.bulk_mut().length();
         let n_half = length::value::div(n, [(); 2]);
         
         let mut y = unsafe {(self as *mut Self).as_mut_unchecked()}
             .bulk_mut()
-            .map(|x| x.borrow().into_complex())
-            .collect_nearest();
-        let y: &mut [_] = y.borrow_mut();
-        
-        y.dft::<Summed>();
+            .map(|x| *x)
+            .dft::<Summed>();
 
-        let (y1, y2) = y.bulk_mut()
+        let (y1, y2) = (y.borrow_mut() as &mut [Complex<_>])
+            .bulk_mut()
             .skip([(); 1])
             .split_at(n_half);
         y1.for_each(|y| y._mul_assign(-Complex::i()));
         y2.for_each(|y| y._mul_assign(Complex::i()));
         
-        y.idft::<Summed>();
-        
-        bulks::zip(y, self.bulk_mut())
-            .for_each(|(y, mut x)| *x.borrow_mut() = T::truncate_im(*y));
+        bulks::zip(y.idft::<Summed>(), self.bulk_mut())
+            .for_each(|(y, x)| *x = T::truncate_im(y));
     }
 }
 
@@ -65,8 +82,7 @@ mod test
         let t = (0.0..T).linspace_array::<N>();
         let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin()*(N - i - 1) as f64/N as f64);
 
-        let mut h = x;
-        h.hilbert();
+        let h = x.hilbert();
 
         let e: [_; N] = x.into_bulk().zip(h).map(|(x, h)| x.hypot(h)).collect_array();
 

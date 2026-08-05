@@ -1,30 +1,72 @@
-use core::borrow::BorrowMut;
-
 use bulks::{AsBulk, Bulk, IntoBulk};
-use num_complex::Complex;
+use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst};
-use crate::{Permute, SpectrumScaling, Temp, util::{DivAssignSpec, fft}};
+use crate::{Permute, SpectrumScaling, Temp, util::{CollectNearestComplex, Collection, DivAssignSpec, fft}};
 
-pub trait Dft<T>: Permute<Complex<T>>
-where
-    T: Float + FloatConst
+pub trait Dft: IntoBulk<Item: ComplexFloat>
 {
+    type Output: DftInplace<ItemReal = <Self::Item as ComplexFloat>::Real> + Collection<Complex<<Self::Item as ComplexFloat>::Real>>;
+
     #[doc(alias = "fft")]
-    fn dft<S>(&mut self)
+    #[must_use]
+    fn dft<S>(self) -> Self::Output
     where
         S: SpectrumScaling;
     #[doc(alias = "ifft")]
-    fn idft<S>(&mut self)
+    #[must_use]
+    fn idft<S>(self) -> Self::Output
     where
         S: SpectrumScaling;
 }
-impl<B, T> Dft<T> for B
+pub trait DftInplace: Permute
+{
+    type ItemReal: Float + FloatConst;
+
+    #[doc(alias = "fft")]
+    fn dft_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    #[doc(alias = "ifft")]
+    fn idft_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+}
+
+impl<B, T> Dft for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    B: IntoBulk<Item: ComplexFloat<Real = T>>,
+    T: Float + FloatConst + 'static
+{
+    type Output = <B::IntoBulk as CollectNearestComplex>::Output;
+
+    fn dft<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_complex();
+        y.dft_inplace::<S>();
+        y
+    }
+    fn idft<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_complex();
+        y.idft_inplace::<S>();
+        y
+    }
+}
+impl<B, T> DftInplace for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn dft<S>(&mut self)
+    type ItemReal = T;
+
+    fn dft_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
@@ -33,11 +75,11 @@ where
         let bulk = self.bulk_mut();
         if let Some(norm) = S::dft_norm::<T>(bulk.length())
         {
-            bulk.for_each(|mut x| x.borrow_mut()._div_assign(norm))
+            bulk.for_each(|x| x._div_assign(norm))
         }
     }
     
-    fn idft<S>(&mut self)
+    fn idft_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
@@ -46,7 +88,7 @@ where
         let bulk = self.bulk_mut();
         if let Some(norm) = S::Inverse::dft_norm::<T>(bulk.length())
         {
-            bulk.for_each(|mut x| x.borrow_mut()._div_assign(norm))
+            bulk.for_each(|x| x._div_assign(norm))
         }
     }
 }
@@ -72,8 +114,7 @@ mod test
         let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
 
         let w = (0.0..TAU).linspace_array::<N>();
-        let mut xf = x.map(Complex::from);
-        xf.dft::<Summed>();
+        let xf = x.dft::<Summed>();
 
         ezplot::plot_curves("X(e^jw)", "plots/x_z_dft.png", [w.into_bulk().zip(xf.map(|xf| xf.norm()))])
             .unwrap()
@@ -89,9 +130,8 @@ mod test
         let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
 
         let t: [_; N] = (0.0..T).linspace_array::<N>();
-        let mut y = x.map(Complex::from);
-        y.dft::<Summed>();
-        y.idft::<Summed>();
+        let y: [_; N] = x.dft::<Summed>()
+            .idft::<Summed>();
 
         ezplot::plot_curves("x(t)", "plots/x_t_idft.png", [t.into_bulk().zip(y.map(|y| y.re)), t.into_bulk().zip(x)])
             .unwrap()
@@ -120,18 +160,16 @@ mod test
             }
         }
 
-        let mut b = a;
+        let b = a.dft::<Summed>();
         let mut c = a;
-        b.dft::<Summed>();
         dft_direct_unscaled(&mut c);
 
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
 
-        let mut b = a;
+        let b = a.dft::<Orthogonal>();
         let mut c = a;
-        b.dft::<Orthogonal>();
         dft_direct(&mut c);
 
         println!("{b:?}");
@@ -162,18 +200,16 @@ mod test
             }
         }
 
-        let mut b = a;
+        let b = a.idft::<Orthogonal>();
         let mut c = a;
-        b.idft::<Orthogonal>();
         idft_direct(&mut c);
 
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
 
-        let mut b = a;
+        let b = a.idft::<Mean>();
         let mut c = a;
-        b.idft::<Mean>();
         idft_direct_unscaled(&mut c);
 
         println!("{b:?}");

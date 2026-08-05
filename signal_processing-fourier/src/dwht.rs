@@ -1,10 +1,11 @@
-use core::{borrow::BorrowMut, ops::{Add, Sub}};
+use core::ops::{Add, Sub};
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
+use num_complex::ComplexFloat;
 use num_traits::{Float, FloatConst};
 
-use crate::{Permute, SpectrumScaling, util::MulAssignSpec};
+use crate::{Permute, SpectrumScaling, util::{CollectNearestFloat, Collection, RealMul}};
 
 pub enum WhtOrdering
 {
@@ -13,31 +14,69 @@ pub enum WhtOrdering
     Dyadic
 }
 
-pub trait Dwht<T>: Permute<T>
-where
-    T: Copy + Add<Output = T> + Sub<Output = T>
+pub trait Dwht: IntoBulk<Item: ComplexFloat>
 {
-    fn dwht_unscaled(&mut self, ordering: WhtOrdering);
+    type Output: DwhtInplace + Collection<Self::Item>;
 
-    fn dwht<S>(&mut self, ordering: WhtOrdering)
+    #[must_use]
+    fn dwht<S>(self, ordering: WhtOrdering) -> Self::Output
     where
-        T: Float + FloatConst,
         S: SpectrumScaling;
-    fn idwht<S>(&mut self, ordering: WhtOrdering)
+    #[must_use]
+    fn idwht<S>(self, ordering: WhtOrdering) -> Self::Output
     where
-        T: Float + FloatConst,
+        S: SpectrumScaling;
+}
+pub trait DwhtInplaceUnscaled: Permute
+{
+    fn dwht_unscaled_inplace(&mut self, ordering: WhtOrdering);
+}
+pub trait DwhtInplace: DwhtInplaceUnscaled
+{
+    fn dwht_inplace<S>(&mut self, ordering: WhtOrdering)
+    where
+        S: SpectrumScaling;
+    fn idwht_inplace<S>(&mut self, ordering: WhtOrdering)
+    where
         S: SpectrumScaling
     {
-        self.dwht::<S::Inverse>(ordering);
+        self.dwht_inplace::<S::Inverse>(ordering);
     }
 }
-impl<B, T> Dwht<T> for B
+
+impl<B, T> Dwht for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<T>>,
+    B: IntoBulk<Item = T>,
+    T: ComplexFloat + 'static
+{
+    type Output = <B::IntoBulk as CollectNearestFloat>::Output;
+
+    fn dwht<S>(self, ordering: WhtOrdering) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.dwht_inplace::<S>(ordering);
+        y
+    }
+    fn idwht<S>(self, ordering: WhtOrdering) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.idwht_inplace::<S>(ordering);
+        y
+    }
+}
+impl<B, T> DwhtInplaceUnscaled for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
     T: Copy + Add<Output = T> + Sub<Output = T>,
     B: ?Sized
 {
-    fn dwht_unscaled(&mut self, ordering: WhtOrdering)
+    fn dwht_unscaled_inplace(&mut self, ordering: WhtOrdering)
     {
         let len = self.bulk_mut().length();
         if length::value::le(len, [(); 2])
@@ -53,7 +92,7 @@ where
             {
                 for j in i..i + h
                 {
-                    let [mut p, mut q] = self.bulk_mut()
+                    let [p, q] = self.bulk_mut()
                         .skip(j)
                         .step_by(h)
                         .map(Some)
@@ -61,10 +100,10 @@ where
                         .try_collect_array()
                         .unwrap();
 
-                    let x = *p.borrow_mut();
-                    let y = *q.borrow_mut();
-                    *p.borrow_mut() = x + y;
-                    *q.borrow_mut() = x - y;
+                    let x = *p;
+                    let y = *q;
+                    *p = x + y;
+                    *q = x - y;
                 }
             }
             h *= 2;
@@ -81,18 +120,23 @@ where
             },
         }
     }
-
-    fn dwht<S>(&mut self, ordering: WhtOrdering)
+}
+impl<B, T> DwhtInplace for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
+    T: ComplexFloat<Real: 'static>,
+    B: ?Sized
+{
+    fn dwht_inplace<S>(&mut self, ordering: WhtOrdering)
     where
-        T: Float + FloatConst,
         S: SpectrumScaling
     {
-        self.dwht_unscaled(ordering);
+        self.dwht_unscaled_inplace(ordering);
         let len = self.bulk_mut().len();
         let power = len.ilog2() as i32 + S::wht_norm_exp();
-        let scale = Float::powi(FloatConst::FRAC_1_SQRT_2(), power);
+        let scale: T::Real = Float::powi(FloatConst::FRAC_1_SQRT_2(), power);
         self.bulk_mut()
-            .for_each(|mut x| x.borrow_mut()._mul_assign(scale));
+            .for_each(|x| x._real_mul_assign(scale));
     }
 }
 
@@ -106,8 +150,7 @@ mod test
     {
         let x = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
 
-        let mut xf = x;
-        xf.dwht::<Summed>(WhtOrdering::Sequency);
+        let xf = x.dwht::<Summed>(WhtOrdering::Sequency);
         
         println!("{:?}", xf);
     }
@@ -118,9 +161,7 @@ mod test
     {
         let a = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
 
-        let mut b = a;
-        b.dwht::<S>(WhtOrdering::Sequency);
-        b.idwht::<S>(WhtOrdering::Sequency);
+        let b = a.dwht::<S>(WhtOrdering::Sequency).idwht::<S>(WhtOrdering::Sequency);
         
         println!("{:?}", b);
         assert!(tests::approx_eq(&a, &b, 1e-5))

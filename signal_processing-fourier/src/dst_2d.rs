@@ -1,103 +1,186 @@
-use ndarray::{ArrayBase, DataMut, Ix2};
+use ndarray::{Array2, ArrayBase, Data, DataMut, Ix2};
 use num_complex::ComplexFloat;
 
-use crate::{Dst, SpectrumScaling};
+use crate::{DstInplace, SpectrumScaling};
 
-pub trait Dst2D
+pub trait Dst2D: Sized
 {
-    fn dst_i_2d<S>(&mut self)
-    where
-        S: SpectrumScaling;
-    fn dst_ii_2d<S>(&mut self)
-    where
-        S: SpectrumScaling;
-    fn dst_iii_2d<S>(&mut self)
-    where
-        S: SpectrumScaling;
-    fn dst_iv_2d<S>(&mut self)
-    where
-        S: SpectrumScaling;
+    type Output: Dst2DInplace + Dst2D<Output = Self::Output>;
 
-    fn idst_i_2d<S>(&mut self)
+    fn dst_i_2d<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    fn dst_ii_2d<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    fn dst_iii_2d<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    fn dst_iv_2d<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    
+    fn idst_i_2d<S>(self) -> Self::Output
     where
         S: SpectrumScaling
     {
-        self.dst_i_2d::<S::Inverse>();
+        self.dst_i_2d::<S::Inverse>()
     }
-    fn idst_ii_2d<S>(&mut self)
+    fn idst_ii_2d<S>(self) -> Self::Output
     where
         S: SpectrumScaling
     {
-        self.dst_iii_2d::<S::Inverse>();
+        self.dst_iii_2d::<S::Inverse>()
     }
-    fn idst_iii_2d<S>(&mut self)
+    fn idst_iii_2d<S>(self) -> Self::Output
     where
         S: SpectrumScaling
     {
-        self.dst_ii_2d::<S::Inverse>();
+        self.dst_ii_2d::<S::Inverse>()
     }
-    fn idst_iv_2d<S>(&mut self)
+    fn idst_iv_2d<S>(self) -> Self::Output
     where
         S: SpectrumScaling
     {
-        self.dst_iv_2d::<S::Inverse>();
+        self.dst_iv_2d::<S::Inverse>()
     }
 }
+pub trait Dst2DInplace
+{
+    fn dst_i_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dst_ii_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dst_iii_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn dst_iv_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+
+    fn idst_i_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling
+    {
+        self.dst_i_2d_inplace::<S::Inverse>();
+    }
+    fn idst_ii_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling
+    {
+        self.dst_iii_2d_inplace::<S::Inverse>();
+    }
+    fn idst_iii_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling
+    {
+        self.dst_ii_2d_inplace::<S::Inverse>();
+    }
+    fn idst_iv_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling
+    {
+        self.dst_iv_2d_inplace::<S::Inverse>();
+    }
+}
+
 impl<S, A> Dst2D for ArrayBase<S, Ix2, A>
+where
+    S: Data<Elem = A>,
+    A: ComplexFloat + 'static
+{
+    type Output = Array2<A>;
+
+    fn dst_i_2d<SS>(self) -> Self::Output
+    where
+        SS: SpectrumScaling
+    {
+        let mut y = self.into_owned();
+        y.dst_i_2d_inplace::<SS>();
+        y
+    }
+    fn dst_ii_2d<SS>(self) -> Self::Output
+    where
+        SS: SpectrumScaling
+    {
+        let mut y = self.into_owned();
+        y.dst_ii_2d_inplace::<SS>();
+        y    
+    }
+    fn dst_iii_2d<SS>(self) -> Self::Output
+    where
+        SS: SpectrumScaling
+    {
+        let mut y = self.into_owned();
+        y.dst_iii_2d_inplace::<SS>();
+        y
+    }
+    fn dst_iv_2d<SS>(self) -> Self::Output
+    where
+        SS: SpectrumScaling
+    {
+        let mut y = self.into_owned();
+        y.dst_iv_2d_inplace::<SS>();
+        y
+    }
+}
+impl<S, A> Dst2DInplace for ArrayBase<S, Ix2, A>
 where
     S: DataMut<Elem = A>,
     A: ComplexFloat + 'static
 {
-    fn dst_i_2d<SS>(&mut self)
+    fn dst_i_2d_inplace<SS>(&mut self)
     where
         SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_i::<SS>();
+            row.dst_i_inplace::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_i::<SS>();
+            column.dst_i_inplace::<SS>();
         }
     }
-    fn dst_ii_2d<SS>(&mut self)
+    fn dst_ii_2d_inplace<SS>(&mut self)
     where
         SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_ii::<SS>();
+            row.dst_ii_inplace::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_ii::<SS>();
+            column.dst_ii_inplace::<SS>();
         }
     }
-    fn dst_iii_2d<SS>(&mut self)
+    fn dst_iii_2d_inplace<SS>(&mut self)
     where
         SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_iii::<SS>();
+            row.dst_iii_inplace::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_iii::<SS>();
+            column.dst_iii_inplace::<SS>();
         }
     }
-    fn dst_iv_2d<SS>(&mut self)
+    fn dst_iv_2d_inplace<SS>(&mut self)
     where
         SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dst_iv::<SS>();
+            row.dst_iv_inplace::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dst_iv::<SS>();
+            column.dst_iv_inplace::<SS>();
         }
     }
 }
@@ -106,10 +189,10 @@ where
 mod test
 {
     use bulks::{Bulk, IntoBulk};
-use image::{GenericImage, GenericImageView, Rgba};
-use ndarray::Array2;
+    use image::{GenericImage, GenericImageView, Rgba};
+    use ndarray::Array2;
 
-    use crate::{Dst2D, scaling::Summed};
+    use crate::{Dst2D, Dst2DInplace, scaling::Summed};
 
     #[test]
     fn it_works()
@@ -121,8 +204,7 @@ use ndarray::Array2;
             .map(|r| r.into_bulk().map(|e| e as f64).collect_array())
             .collect_array();
 
-        let mut b = ndarray::arr2(&a);
-        b.dst_i_2d::<Summed>();
+        let b = ndarray::arr2(&a).dst_i_2d::<Summed>();
         
         println!("{b:?}");
     }
@@ -146,11 +228,11 @@ use ndarray::Array2;
         });
         
         println!("DST-II begin.");
-        r.dst_ii_2d::<Summed>();
+        r.dst_ii_2d_inplace::<Summed>();
         println!("DST-II done.");
-        g.dst_ii_2d::<Summed>();
+        g.dst_ii_2d_inplace::<Summed>();
         println!("DST-II done.");
-        b.dst_ii_2d::<Summed>();
+        b.dst_ii_2d_inplace::<Summed>();
         println!("DST-II done.");
 
         for i in 0..n
@@ -187,11 +269,11 @@ use ndarray::Array2;
         }
 
         println!("DST-III begin.");
-        r.idst_ii_2d::<Summed>();
+        r.idst_ii_2d_inplace::<Summed>();
         println!("DST-III done.");
-        g.idst_ii_2d::<Summed>();
+        g.idst_ii_2d_inplace::<Summed>();
         println!("DST-III done.");
-        b.idst_ii_2d::<Summed>();
+        b.idst_ii_2d_inplace::<Summed>();
 
         for i in 0..n
         {

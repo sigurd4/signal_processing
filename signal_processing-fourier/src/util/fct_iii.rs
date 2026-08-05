@@ -1,6 +1,7 @@
 use core::{borrow::BorrowMut, f64::consts::{FRAC_PI_2, SQRT_2}};
+use std::f64::consts::FRAC_1_SQRT_2;
 
-use crate::{Dft, Temp, scaling::Summed, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
+use crate::{DftInplace, Temp, scaling::Summed, util::{AddAssignSpec, IntoComplex, MulAssignSpec, RealDiv, RealMul, TruncateIm}};
 
 use array_trait::length::{self, LengthValue};
 use bulks::{AsBulk, Bulk, IntoBulk};
@@ -9,7 +10,7 @@ use num_traits::{Float, FloatConst, NumCast, Zero};
 
 pub fn fct_iii_unscaled<B, C, T>(temp: &mut Temp<B, C>)
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut C>,
     B: ?Sized,
     C: ComplexFloat<Real = T> + 'static,
     T: Float + FloatConst + 'static
@@ -28,11 +29,12 @@ where
 #[allow(unused)]
 pub fn fct_iii_8_unscaled<B, C, T>(temp: &mut Temp<B, C>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut C>,
     B: ?Sized,
     C: ComplexFloat<Real = T>,
     T: Float + FloatConst + 'static
 {
+    #[allow(excessive_precision)]
     const S: [f64; 8] = [
         0.353553390593273762200422/SQRT_2.next_down(),
         0.254897789552079584470970,
@@ -44,10 +46,11 @@ where
         1.281457723870753089398043,
     ];
 
+    #[allow(excessive_precision)]
     const A: [f64; 5] = [
-        0.707106781186547524400844,
+        FRAC_1_SQRT_2,
         0.541196100146196984399723,
-        0.707106781186547524400844,
+        FRAC_1_SQRT_2,
         1.306562964876376527856643,
         0.382683432365089771728460,
     ];
@@ -62,7 +65,7 @@ where
         .try_collect::<[_; 8], _>()
     {
         let [v15, v26, v21, v28, v16, v25, v22, v27] = sequence.bulk_mut()
-            .map(|x| *(*x).borrow_mut())
+            .map(|x| **x)
             .zip(S)
             .map(|(v, s)| v._real_div(T::from(s).unwrap()))
             .collect();
@@ -118,7 +121,7 @@ where
 
 pub fn partial_fct_iii_unscaled<B, C, T, M>(temp: &mut Temp<B, C>, m: M)
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut C>,
     B: ?Sized,
     C: ComplexFloat<Real = T> + 'static,
     T: Float + FloatConst + 'static,
@@ -131,7 +134,7 @@ where
 /// https://www.nayuki.io/res/fast-discrete-cosine-transform-algorithms/lee-new-algo-discrete-cosine-transform.pdf
 pub fn fct_iii_radix2_unscaled<B, C, T>(temp: &mut Temp<B, C>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut C>,
     B: ?Sized,
     C: ComplexFloat<Real = T> + 'static,
     T: Float + FloatConst + 'static
@@ -151,7 +154,7 @@ where
                 .unwrap();
             {
                 let [p, q] = sequence.bulk_mut()
-                    .map(|mut x| *x.borrow_mut())
+                    .map(|x| *x)
                     .map(Some)
                     .resize_with([(); 2], || None)
                     .try_collect_array()
@@ -164,7 +167,7 @@ where
             {
                 let [p, q, r] = sequence.bulk_mut()
                     .skip(2*k - 1)
-                    .map(|mut x| *x.borrow_mut())
+                    .map(|x| *x)
                     .map(Some)
                     .resize_with([(); 3], || None)
                     .try_collect_array()
@@ -189,10 +192,12 @@ where
             .unwrap();
         for k in 0..ldiv
         {
-            let p = x[0][k];
-            let q = x[1][k]._real_div(wn_pk.re + wn_pk.re);
+            let [x1, x2] = x.each_ref().map(|x| x[k]);
 
-            let [mut x1, mut x2] = sequence.bulk_mut()
+            let p = x1;
+            let q = x2._real_div(wn_pk.re + wn_pk.re);
+
+            let [x1, x2] = sequence.bulk_mut()
                 .skip(k)
                 .step_by(length::value::len(len) - k*2 - 1)
                 .map(Some)
@@ -200,8 +205,8 @@ where
                 .try_collect_array()
                 .unwrap();
             
-            *x1.borrow_mut() = p + q;
-            *x2.borrow_mut() = p - q;
+            *x1 = p + q;
+            *x2 = p - q;
 
             wn_pk._mul_assign(wn);
         }
@@ -212,7 +217,7 @@ where
 
 pub fn dct_iii_fft_unscaled<B, C, T>(temp: &mut Temp<B, C>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut C>,
     B: ?Sized,
     C: ComplexFloat<Real = T>,
     T: Float + FloatConst + 'static
@@ -242,17 +247,17 @@ where
 
     sequence.bulk_mut()
         .skip([(); 1])
-        .map(|mut x| (*x.borrow_mut(), x))
+        .map(|x| (*x, x))
         .into_bulk()
-        .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(two));
+        .for_each(|(x, y)| *y = x._real_div(two));
     sequence.bulk_mut()
-        .map(|mut x| *x.borrow_mut())
+        .map(|x| *x)
         .zip(scratch_space.bulk_mut().take(len))
         .for_each(|(x, y)| *y = x.into_complex());
     scratch_space[length::value::len(len)] = Complex::zero();
     sequence.bulk_mut()
         .skip([(); 1])
-        .map(|mut x| *x.borrow_mut())
+        .map(|x| *x)
         .zip(scratch_space.bulk_mut().skip(length::value::add(len, [(); 1])).rev())
         .for_each(|(x, y)| *y = x.into_complex());
     let (y0, y1) = (*scratch_space).bulk_mut()
@@ -264,20 +269,20 @@ where
             y0._mul_assign(m.conj());
             y1._mul_assign(m);
         });
-    scratch_space.dft::<Summed>();
+    scratch_space.dft_inplace::<Summed>();
     let (y1, y2) = (*scratch_space).bulk()
         .split_at(len);
     bulks::zip(y1, y2.rev())
         .map(|(y1, y2)| C::truncate_im(y1 + y2)._real_div(four))
         .zip(sequence.bulk_mut())
-        .for_each(|(y, mut x)| *x.borrow_mut() = y);
+        .for_each(|(y, x)| *x = y);
 
     true
 }
 
 pub fn dct_iii_direct_unscaled<B, C, T>(temp: &mut Temp<B, C>)
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<C>>,
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut C>,
     B: ?Sized,
     C: ComplexFloat<Real = T>,
     T: Float + FloatConst + 'static
@@ -285,7 +290,7 @@ where
     let len = temp.data_length();
     let (mut sequence, scratch_space) = temp.data_with_scratch_space(len);
 
-    let x_first = match sequence.bulk_mut().first().map(|mut x| *x.borrow_mut())
+    let x_first = match sequence.bulk_mut().first().map(|x| *x)
     {
         Some(x_first) => x_first,
         None => return
@@ -302,15 +307,15 @@ where
 
     sequence.bulk_mut()
         .zip(scratch_space.borrow_mut())
-        .for_each(|(mut src, dst)| { *dst = core::mem::replace(src.borrow_mut(), first_term)._real_div(two); });
+        .for_each(|(src, dst)| { *dst = core::mem::replace(src, first_term)._real_div(two); });
         
     sequence.bulk_mut()
-        .for_each(|mut y| {
+        .for_each(|y| {
             let mut wnki = wnk;
             (*scratch_space).bulk()
                 .skip([(); 1])
                 .for_each(|x| {
-                    y.borrow_mut()._add_assign(x._real_mul(wnki.re));
+                    y._add_assign(x._real_mul(wnki.re));
                     wnki._mul_assign(wnk);
                 });
             wnk._mul_assign(wn);

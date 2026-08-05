@@ -1,47 +1,83 @@
-use ndarray::{ArrayBase, DataMut, Ix2};
-use num_complex::Complex;
+use ndarray::{Array2, ArrayBase, Data, DataMut, Ix2};
+use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst};
 
-use crate::{Dft, SpectrumScaling};
+use crate::{DftInplace, SpectrumScaling, util::IntoComplex};
 
 pub trait Dft2D
 {
-    fn dft_2d<S>(&mut self)
+    type Output: Dft2DInplace + Dft2D<Output = Self::Output>;
+
+    fn dft_2d<S>(self) -> Self::Output
     where
         S: SpectrumScaling;
-    fn idft_2d<S>(&mut self)
+    fn idft_2d<S>(self) -> Self::Output
     where
         S: SpectrumScaling;
 }
+pub trait Dft2DInplace
+{
+    fn dft_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+    fn idft_2d_inplace<S>(&mut self)
+    where
+        S: SpectrumScaling;
+}
+
 impl<S, T> Dft2D for ArrayBase<S, Ix2>
+where
+    S: Data<Elem: ComplexFloat<Real = T>>,
+    T: Float + FloatConst + 'static
+{
+    type Output = Array2<Complex<T>>;
+
+    fn dft_2d<SS>(self) -> Self::Output
+    where
+        SS: SpectrumScaling
+    {
+        let mut y = self.map(|x| x.into_complex());
+        y.dft_2d_inplace::<SS>();
+        y
+    }
+    fn idft_2d<SS>(self) -> Self::Output
+    where
+        SS: SpectrumScaling
+    {
+        let mut y = self.map(|x| x.into_complex());
+        y.idft_2d_inplace::<SS>();
+        y
+    }
+}
+impl<S, T> Dft2DInplace for ArrayBase<S, Ix2>
 where
     S: DataMut<Elem = Complex<T>>,
     T: Float + FloatConst + 'static
 {
-    fn dft_2d<SS>(&mut self)
+    fn dft_2d_inplace<SS>(&mut self)
     where
         SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.dft::<SS>();
+            row.dft_inplace::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.dft::<SS>();
+            column.dft_inplace::<SS>();
         }
     }
-    fn idft_2d<SS>(&mut self)
+    fn idft_2d_inplace<SS>(&mut self)
     where
         SS: SpectrumScaling
     {
         for mut row in self.rows_mut()
         {
-            row.idft::<SS>();
+            row.idft_inplace::<SS>();
         }
         for mut column in self.columns_mut()
         {
-            column.idft::<SS>();
+            column.idft_inplace::<SS>();
         }
     }
 }
@@ -55,7 +91,7 @@ mod test
     use num_complex::Complex;
     use num_traits::Zero;
 
-    use crate::{Dft2D, scaling::Summed};
+    use crate::{Dft2D, Dft2DInplace, scaling::Summed};
 
     #[test]
     fn it_works()
@@ -64,11 +100,10 @@ mod test
             [1, 2, 3],
             [4, 5, 6]
         ].into_bulk()
-            .map(|r| r.into_bulk().map(|e| Complex::from(e as f64)).collect_array())
+            .map(|r| r.into_bulk().map(|e| e as f64).collect_array())
             .collect_array();
 
-        let mut b = ndarray::arr2(&a);
-        b.dft_2d::<Summed>();
+        let b = ndarray::arr2(&a).dft_2d::<Summed>();
         
         println!("{b:?}");
     }
@@ -92,11 +127,11 @@ mod test
         });
         
         println!("DFT begin.");
-        r.dft_2d::<Summed>();
+        r.dft_2d_inplace::<Summed>();
         println!("DFT done.");
-        g.dft_2d::<Summed>();
+        g.dft_2d_inplace::<Summed>();
         println!("DFT done.");
-        b.dft_2d::<Summed>();
+        b.dft_2d_inplace::<Summed>();
         println!("DFT done.");
 
         for i in 0..n
@@ -146,11 +181,11 @@ mod test
         }
 
         println!("IDFT begin.");
-        r.idft_2d::<Summed>();
+        r.idft_2d_inplace::<Summed>();
         println!("IDFT done.");
-        g.idft_2d::<Summed>();
+        g.idft_2d_inplace::<Summed>();
         println!("IDFT done.");
-        b.idft_2d::<Summed>();
+        b.idft_2d_inplace::<Summed>();
         println!("IDFT done.");
 
         for i in 0..n

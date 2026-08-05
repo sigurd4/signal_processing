@@ -1,18 +1,28 @@
-use core::borrow::{Borrow, BorrowMut};
+use core::borrow::Borrow;
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, DoubleEndedBulk, IntoBulk};
 use num_traits::{Float, FloatConst, One, Zero};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::{Dft, SpectrumScaling, scaling::Summed, util::{AddAssignSpec, DivAssignSpec, MulAssignSpec}};
+use crate::{Dft, DftInplace, SpectrumScaling, scaling::Summed, util::{AddAssignSpec, CollectNearestComplex, DivAssignSpec, MulAssignSpec}};
+
+pub trait Czt: Dft
+{
+    #[must_use]
+    fn czt<S>(self, point: Complex<<Self::Item as ComplexFloat>::Real>, ratio: Complex<<Self::Item as ComplexFloat>::Real>) -> Self::Output
+    where
+        S: SpectrumScaling;
+    #[must_use]
+    fn iczt<S>(self, point: Complex<<Self::Item as ComplexFloat>::Real>, ratio: Complex<<Self::Item as ComplexFloat>::Real>) -> Self::Output
+    where
+        S: SpectrumScaling;
+}
 
 /// # Chirp z-transform
 /// 
 /// Computes a chirp-response within the z-transform.
-pub trait Czt<T>: Dft<T>
-where
-    T: Float + FloatConst
+pub trait CztInplace: DftInplace
 {
     /// The chirp z-transform.
     /// 
@@ -31,7 +41,7 @@ where
     /// The signal's z-transform is a function across a plane. Just like the DFT, this computes a one-dimensional spectrum of the z-transform along a curve.
     /// The difference is, here: the curve can be configured.
     /// The DFT follows the unit-circle in the z-domain, while the chirp-z-transform follows a configurable chirp-curve.
-    fn czt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    fn czt_inplace<S>(&mut self, point: Complex<Self::ItemReal>, ratio: Complex<Self::ItemReal>)
     where
         S: SpectrumScaling;
 
@@ -45,17 +55,42 @@ where
     /// 
     /// If we set `ratio` to `e^(j2π/n)`, where `n` is the length of the sequence, and `point` to `1`, we obtain the IDFT.
     /// The IDFT is therefore a subset of the inverse chirp-z-transform. Using [idft()](crate::Dft::idft) should be preferred in that case.
-    fn iczt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    fn iczt_inplace<S>(&mut self, point: Complex<Self::ItemReal>, ratio: Complex<Self::ItemReal>)
     where
         S: SpectrumScaling;
 }
-impl<B, T> Czt<T> for B
+
+impl<B, T> Czt for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<Complex<T>>>,
+    B: IntoBulk<Item: ComplexFloat<Real = T>>,
+    T: Float + FloatConst + 'static
+{
+    fn czt<S>(self, point: Complex<<Self::Item as ComplexFloat>::Real>, ratio: Complex<<Self::Item as ComplexFloat>::Real>) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_complex();
+        y.czt_inplace::<S>(point, ratio);
+        y
+    }
+    fn iczt<S>(self, point: Complex<<Self::Item as ComplexFloat>::Real>, ratio: Complex<<Self::Item as ComplexFloat>::Real>) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_complex();
+        y.iczt_inplace::<S>(point, ratio);
+        y
+    }
+}
+impl<B, T> CztInplace for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
     B: ?Sized,
     T: Float + FloatConst + 'static
 {
-    fn czt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    fn czt_inplace<S>(&mut self, point: Complex<Self::ItemReal>, ratio: Complex<Self::ItemReal>)
     where
         S: SpectrumScaling
     {
@@ -75,16 +110,17 @@ where
                     ratio_sqrt.powi(p).powi(p)
                 }
             }).collect::<Vec<_>, _>();
-        let mut fw = w2.bulk()
+        let fw = w2.bulk()
             .map(Complex::inv)
             .resize(nfft, Complex::zero())
-            .collect::<Vec<_>, _>();
-        fw.dft::<Summed>();
+            .dft::<Summed>();
 
         let a_recip = point.recip();
         let mut apmk = Complex::one();
-        let mut fg: Vec<_> = self.bulk_mut()
-            .map(|x| *x.borrow())
+        let fg = unsafe {
+            (self as *mut Self).as_mut_unchecked()
+        }.bulk_mut()
+            .map(|x| *x)
             .zip(&w2[length::value::len(n) - 1..])
             .map(|(mut g, &w)| {
                 g = g*apmk*w;
@@ -92,31 +128,29 @@ where
                 g
             })
             .resize(nfft, Complex::zero())
-            .collect();
-
-        fg.dft::<Summed>();
-        let mut gg = fg.into_bulk()
+            .dft::<Summed>();
+        let gg = fg.into_bulk()
             .zip(fw)
             .map(|(fg, fw)| fg*fw)
-            .collect::<Vec<_>, _>();
-        gg.idft::<Summed>();
+            .resize(nfft, Complex::zero())
+            .idft::<Summed>();
 
-        for (y, mut x) in gg.into_bulk()
-            .zip(w2)
+        for (y, x) in gg.into_bulk()
+            .zip(&w2)
             .skip(length::value::saturating_sub(n, [(); 1]))
             .map(|(gg, w)| gg*w)
             .into_iter()
             .zip(self.bulk_mut())
         {
-            *x.borrow_mut() = y
+            *x = y
         }
 
         if let Some(norm) = S::dft_norm::<T>(n)
         {
-            self.bulk_mut().for_each(|mut x| x.borrow_mut()._div_assign(norm))
+            self.bulk_mut().for_each(|x| x._div_assign(norm))
         }
     }
-    fn iczt<S>(&mut self, point: Complex<T>, ratio: Complex<T>)
+    fn iczt_inplace<S>(&mut self, point: Complex<Self::ItemReal>, ratio: Complex<Self::ItemReal>)
     where
         S: SpectrumScaling
     {
@@ -125,14 +159,14 @@ where
 
         if let Some(norm) = S::dft_norm::<T>(len)
         {
-            self.bulk_mut().for_each(|mut x| x.borrow_mut()._mul_assign(norm))
+            self.bulk_mut().for_each(|x| x._mul_assign(norm))
         }
         
         let c = self.bulk_mut()
             .enumerate()
-            .map(|(k, mut x)| {
+            .map(|(k, x)| {
                 let wk = ratio.sqrt().powi(-(k as i32)).powi(k as i32);
-                x.borrow_mut()._mul_assign(wk);
+                x._mul_assign(wk);
                 wk
             }).collect::<Vec<_>, _>();
 
@@ -205,14 +239,14 @@ where
         self.bulk_mut()
             .zip(x1)
             .zip(x2)
-            .for_each(|((mut x, x1), x2)| {
-                *x.borrow_mut() = (x2 - x1)/u0;
+            .for_each(|((x, x1), x2)| {
+                *x = (x2 - x1)/u0;
             });
         let mut ak = Complex::<T>::one();
         self.bulk_mut()
             .zip(c)
-            .for_each(|(mut x, wk)| {
-                x.borrow_mut()._mul_assign(wk*ak);
+            .for_each(|(x, wk)| {
+                x._mul_assign(wk*ak);
                 ak._mul_assign(point);
             })
     }
@@ -228,15 +262,15 @@ where
     assert_eq!(n, c.len());
     assert_eq!(n, r.len());
     x.resize(nfft, Zero::zero());
-    let mut m = matmul_toeplitz_concat(c, r, nfft)
-        .collect::<Vec<_>>();
-    x.dft::<Summed>();
-    m.dft::<Summed>();
-    assert_eq!(x.len(), m.len());
+    let m = matmul_toeplitz_concat(c, r, nfft)
+        .collect::<Vec<_>>()
+        .dft::<Summed>();
+    x.dft_inplace::<Summed>();
+    assert_eq!(x.len(), m.borrow().len());
     x.iter_mut()
         .zip(m)
         .for_each(|(x, m)| x._mul_assign(m));
-    x.idft::<Summed>();
+    x.idft_inplace::<Summed>();
     x.resize(n, Zero::zero());
 }
 
@@ -251,36 +285,6 @@ where
     c.chain(bulks::repeat_n(T::zero(), nfft - n)).chain(r.skip(1).rev())
 }
 
-fn poly2_product<I, T>(iter: I) -> Vec<T>
-where
-    I: IntoIterator<Item = [T; 2]>,
-    T: ComplexFloat
-{
-    let mut m = iter.into_iter();
-    if let Some([m0, m1]) = m.next()
-    {
-        m.fold(vec![m0, m1], |mut v, [m0, m1]| {
-            if let Some(v0) = v.first_mut()
-            {
-                let mut v0 = core::mem::replace(v0, *v0*m0);
-                for v1 in v.bulk_mut()
-                    .skip([(); 1])
-                {
-                    let v0 = core::mem::replace(&mut v0, *v1);
-                    v1._mul_assign(m0);
-                    v1._add_assign(v0*m1)
-                }
-                v.push(v0*m1);
-            }
-            v
-        })
-    }
-    else
-    {
-        vec![T::one()]
-    }
-}
-
 #[cfg(test)]
 mod test
 {
@@ -291,7 +295,7 @@ mod test
     use num_complex::Complex;
     use num_traits::One;
 
-    use crate::{Czt, Dft, czt::{matmul_toeplitz, poly2_product}, scaling::Summed, tests};
+    use crate::{Czt, Dft, czt::matmul_toeplitz, scaling::Summed, tests};
 
     #[test]
     fn plot_czt()
@@ -305,9 +309,8 @@ mod test
 
         let w = (0.0..TAU).linspace_array::<N>();
         let xf = core::array::from_fn::<_, K, _>(|i| {
-            let mut xf = x.map(Complex::from);
-            xf.czt::<Summed>(Complex::ONE*2.0f64.powi(i as i32 + 1), Complex::cis(-TAU/N as f64));
-            xf
+            x.map(Complex::from)
+                .czt::<Summed>(Complex::ONE*2.0f64.powi(i as i32 + 1), Complex::cis(-TAU/N as f64))
         });
 
         ezplot::plot_curves("X(n*e^jw)", "plots/x_z_czt.png", xf.map(|xf| w.into_bulk().zip(xf.map(|xf| xf.norm())))).unwrap()
@@ -350,19 +353,18 @@ mod test
             }
         }
 
-        let mut x = [1, 2, 3, 4, 5].map(|x| Complex::from(x as f64));
-
-        let mut y = x;
+        let x = [1, 2, 3, 4, 5].map(|x| Complex::from(x as f64));
 
         let point = Complex::new(2.0, 0.0);
         let ratio = Complex::new(1.1, 0.1);
 
-        x.czt::<Summed>(point, ratio);
-        czt_direct_unscaled(&mut y, point, ratio);
+        let a = x.czt::<Summed>(point, ratio);
+        let mut b = x;
+        czt_direct_unscaled(&mut b, point, ratio);
 
-        println!("{x:?}");
-        println!("{y:?}");
-        assert!(tests::approx_eq(&x, &y, 1e-5));
+        println!("{a:?}");
+        println!("{b:?}");
+        assert!(tests::approx_eq(&a, &b, 1e-5));
     }
 
     #[test]
@@ -373,10 +375,8 @@ mod test
         let point = Complex::one();
         let rate = Complex::cis(-TAU/x.len() as f64);
 
-        let mut y1 = x;
-        let mut y2 = x;
-        y1.dft::<Summed>();
-        y2.czt::<Summed>(point, rate);
+        let y1 = x.dft::<Summed>();
+        let y2 = x.czt::<Summed>(point, rate);
 
         println!("{y1:?}");
         println!("{y2:?}");
@@ -391,21 +391,10 @@ mod test
         let point = Complex::new(2.0, 0.0);
         let ratio = Complex::new(1.1, 0.1);
 
-        let mut y = x;
-        y.czt::<Summed>(point, ratio);
-        y.iczt::<Summed>(point, ratio);
+        let y = x.czt::<Summed>(point, ratio)
+            .iczt::<Summed>(point, ratio);
 
         println!("{y:?}");
         assert!(tests::approx_eq(&x, &y, 1e-5))
-    }
-
-    #[test]
-    fn test_poly2_product()
-    {
-        let a = [[1, 2], [1, 1], [1, -1]].map(|a| a.map(|x| x as f64));
-
-        let b = poly2_product(a);
-
-        println!("{b:?}")
     }
 }

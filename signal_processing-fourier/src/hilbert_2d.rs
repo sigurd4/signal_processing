@@ -1,23 +1,42 @@
-use ndarray::{ArrayBase, DataMut, Ix2};
+use ndarray::{Array2, ArrayBase, Data, DataMut, Ix2};
 use num_complex::{Complex, ComplexFloat};
 
-use crate::{Dft2D, scaling::Summed, util::{IntoComplex, MulAssignSpec, TruncateIm}};
+use crate::{Dft2D, scaling::Summed, util::{MulAssignSpec, TruncateIm}};
 
 pub trait Hilbert2D
 {
-    fn hilbert_2d(&mut self);
+    type Output: Hilbert2DInplace + Hilbert2D<Output = Self::Output>;
+
+    fn hilbert_2d(self) -> Self::Output;
 }
+pub trait Hilbert2DInplace
+{
+    fn hilbert_2d_inplace(&mut self);
+}
+
 impl<S, A> Hilbert2D for ArrayBase<S, Ix2, A>
+where
+    S: Data<Elem = A>,
+    A: ComplexFloat + 'static
+{
+    type Output = Array2<A>;
+
+    fn hilbert_2d(self) -> Self::Output
+    {
+        let mut y = self.into_owned();
+        y.hilbert_2d_inplace();
+        y
+    }
+}
+impl<S, A> Hilbert2DInplace for ArrayBase<S, Ix2, A>
 where
     S: DataMut<Elem = A>,
     A: ComplexFloat + 'static
 {
-    fn hilbert_2d(&mut self)
+    fn hilbert_2d_inplace(&mut self)
     {
         let (n, m) = self.dim();
-        let mut image = self.map(|v| v.into_complex());
-
-        image.dft_2d::<Summed>();
+        let mut image = self.map(|x| *x).dft_2d::<Summed>();
 
         let mut rows = image.rows_mut()
             .into_iter()
@@ -46,11 +65,9 @@ where
                 }
             }
         }
-
-        image.idft_2d::<Summed>();
-
+        
         self.iter_mut()
-            .zip(image)
+            .zip(image.idft_2d::<Summed>())
             .for_each(|(x, y)| *x = A::truncate_im(y))
     }
 }
@@ -69,8 +86,7 @@ mod test
             [9.0, 10.0, 11.0, 12.0],
             [13.0, 14.0, 15.0, 16.0]
         ];
-        let mut y = ndarray::arr2(&x);
-        y.hilbert_2d();
+        let y = ndarray::arr2(&x).hilbert_2d();
 
         println!("{:?}", y)
     }

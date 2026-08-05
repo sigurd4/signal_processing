@@ -6,6 +6,7 @@
 #![feature(const_destruct)]
 #![feature(const_index)]
 #![feature(allocator_api)]
+#![feature(trait_alias)]
 #![feature(generic_const_exprs)]
 #![feature(specialization)]
 
@@ -176,17 +177,17 @@ where
         self.data.bulk_mut().take(self.len)
     }
 
-    fn digit_rev_permutation<R, T>(&mut self, radix: R)
+    fn digit_rev_permutation<R>(&mut self, radix: R)
     where
         R: LengthValue,
-        B: Permute<T>
+        B: Permute
     {
         self.data.digit_rev_permutation(radix);
     }
 
-    fn bit_rev_permutation<T>(&mut self)
+    fn bit_rev_permutation(&mut self)
     where
-        B: Permute<T>
+        B: Permute
     {
         self.data.bit_rev_permutation();
     }
@@ -194,13 +195,12 @@ where
 
 impl<'a, B, E> Temp<'a, B, E>
 where
-    for<'b> &'b mut B: IntoBulk,
+    for<'b> &'b mut B: IntoBulk<Item = &'b mut E>,
     B: ?Sized,
     E: Copy
 {
     pub fn swap_temp<'b>(&'b mut self) -> Temp<'b, [E], E, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>
     where
-        for<'c> <&'c mut B as IntoIterator>::Item: BorrowMut<E>,
         E: Zero + 'static
     {
         let len = self.data_length();
@@ -217,7 +217,6 @@ where
 
     pub fn recurse<'b, M>(&'b mut self, mut recurse: impl FnMut(Temp<'b, [E], E>), m: M)
     where
-        for<'c> <&'c mut B as IntoIterator>::Item: BorrowMut<E>,
         E: Zero + 'static,
         M: LengthValue
     {

@@ -41,8 +41,7 @@ mod test
     {
         let x = [1, 2, 3, 4, 5, 6, 7, 8].map(|x| x as f64);
 
-        let mut x_dft = x.map(|x| Complex::from(x));
-        x_dft.dft::<Summed>();
+        let x_dft = x.map(|x| Complex::from(x)).dft::<Summed>();
 
         for (n, xf_dft) in x_dft.into_iter()
             .enumerate()

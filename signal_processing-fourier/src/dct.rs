@@ -1,11 +1,49 @@
-use core::borrow::BorrowMut;
-
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::ComplexFloat;
 use num_traits::One;
-use crate::{Permute, SpectrumScaling, Temp, util::{RealDiv, RealMul, fct_i, fct_ii, fct_iii, fct_iv}};
+use crate::{Permute, SpectrumScaling, Temp, util::{CollectNearestFloat, Collection, RealDiv, RealMul, fct_i, fct_ii, fct_iii, fct_iv}};
 
+pub trait Dct: IntoBulk<Item: ComplexFloat>
+{
+    type Output: DctInplace + Collection<Self::Item>;
+
+    #[must_use]
+    fn dct_i<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    #[must_use]
+    fn idct_i<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+
+    #[must_use]
+    fn dct_ii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    #[must_use]
+    fn idct_ii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+
+    #[must_use]
+    fn dct_iii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    #[must_use]
+    fn idct_iii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+
+    #[must_use]
+    fn dct_iv<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+    #[must_use]
+    fn idct_iv<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling;
+}
 /// # Discrete cosine-transform
 /// 
 /// The discrete cosine-transform is the real-valued fourier transform of the even extension of a sequence.
@@ -29,66 +67,148 @@ use crate::{Permute, SpectrumScaling, Temp, util::{RealDiv, RealMul, fct_i, fct_
 /// ## DCT IV
 /// 
 /// The DCT IV is orthogonal, i.e. it's its own inverse (assuming balanced scaling).
-pub trait Dct<T>: Permute<T>
-where
-    T: ComplexFloat
+pub trait DctInplace: Permute
 {
     /// The type I discrete cosine-transform.
     /// 
     /// The DCT I is its own inverse (assuming balanced scaling).
-    fn dct_i<S>(&mut self)
+    fn dct_i_inplace<S>(&mut self)
     where
         S: SpectrumScaling;
-    fn idct_i<S>(&mut self)
+    fn idct_i_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
-        self.dct_i::<S::Inverse>();
+        self.dct_i_inplace::<S::Inverse>();
     }
     /// The type II discrete cosine-transform.
     /// 
     /// The DCT III is its inverse (assuming balanced scaling).
-    fn dct_ii<S>(&mut self)
+    fn dct_ii_inplace<S>(&mut self)
     where
         S: SpectrumScaling;
-    fn idct_ii<S>(&mut self)
+    fn idct_ii_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
-        self.dct_iii::<S::Inverse>();
+        self.dct_iii_inplace::<S::Inverse>();
     }
     /// The type III discrete cosine-transform.
     /// 
     /// The DCT II is its inverse (assuming balanced scaling).
-    fn dct_iii<S>(&mut self)
+    fn dct_iii_inplace<S>(&mut self)
     where
         S: SpectrumScaling;
-    fn idct_iii<S>(&mut self)
+    fn idct_iii_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
-        self.dct_ii::<S::Inverse>();
+        self.dct_ii_inplace::<S::Inverse>();
     }
     /// The type IV discrete cosine-transform.
     /// 
     /// The DCT IV is its own inverse (assuming balanced scaling).
-    fn dct_iv<S>(&mut self)
+    fn dct_iv_inplace<S>(&mut self)
     where
         S: SpectrumScaling;
-    fn idct_iv<S>(&mut self)
+    fn idct_iv_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
-        self.dct_iv::<S::Inverse>();
+        self.dct_iv_inplace::<S::Inverse>();
     }
 }
-impl<B, T> Dct<T> for B
+
+impl<B, T> Dct for B
 where
-    for<'a> &'a mut B: IntoBulk<Item: BorrowMut<T>>,
+    B: IntoBulk<Item = T>,
+    T: ComplexFloat + 'static
+{
+    type Output = <B::IntoBulk as CollectNearestFloat>::Output;
+
+    fn dct_i<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.dct_i_inplace::<S>();
+        y
+    }
+    fn idct_i<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.idct_i_inplace::<S>();
+        y
+    }
+
+    fn dct_ii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.dct_ii_inplace::<S>();
+        y
+    }
+    fn idct_ii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.idct_ii_inplace::<S>();
+        y
+    }
+    
+    fn dct_iii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.dct_iii_inplace::<S>();
+        y
+    }
+    fn idct_iii<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.idct_iii_inplace::<S>();
+        y
+    }
+
+    fn dct_iv<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.dct_iv_inplace::<S>();
+        y
+    }
+    fn idct_iv<S>(self) -> Self::Output
+    where
+        S: SpectrumScaling
+    {
+        let mut y = self.into_bulk()
+            .collect_nearest_float();
+        y.idct_iv_inplace::<S>();
+        y
+    }
+}
+impl<B, T> DctInplace for B
+where
+    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
     B: ?Sized,
     T: ComplexFloat + 'static
 {
-    fn dct_i<S>(&mut self)
+    fn dct_i_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
@@ -98,9 +218,9 @@ where
         if let Some(norm) = S::ortho_term_norm()
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
+                .map(|x| (*x, x))
                 .step_by(len_m1)
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_mul(norm))
+                .for_each(|(x, y)| *y = x._real_mul(norm))
         }
 
         fct_i::fct_i_unscaled(&mut Temp::new(self));
@@ -108,18 +228,18 @@ where
         if let Some(norm) = S::ortho_term_norm()
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
+                .map(|x| (*x, x))
                 .step_by(len_m1)
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm))
+                .for_each(|(x, y)| *y = x._real_div(norm))
         }
         if let Some(norm) = S::dft_half_norm(len_m1)
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm));
+                .map(|x| (*x, x))
+                .for_each(|(x, y)| *y = x._real_div(norm));
         }
     }
-    fn dct_ii<S>(&mut self)
+    fn dct_ii_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
@@ -130,18 +250,18 @@ where
         if let Some(norm) = S::ortho_term_norm()
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
+                .map(|x| (*x, x))
                 .take([(); 1])
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm))
+                .for_each(|(x, y)| *y = x._real_div(norm))
         }
         if let Some(norm) = S::dft_half_norm(len)
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm));
+                .map(|x| (*x, x))
+                .for_each(|(x, y)| *y = x._real_div(norm));
         }
     }
-    fn dct_iii<S>(&mut self)
+    fn dct_iii_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
@@ -153,25 +273,25 @@ where
         if let Some(norm) = S::ortho_term_norm()
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
+                .map(|x| (*x, x))
                 .take([(); 1])
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_mul(norm))
+                .for_each(|(x, y)| *y = x._real_mul(norm))
         }
         self.bulk_mut()
-            .map(|mut x| (*x.borrow_mut(), x))
+            .map(|x| (*x, x))
             .skip([(); 1])
-            .for_each(|(x, mut y)| *y.borrow_mut() = x._real_mul(two));
+            .for_each(|(x, y)| *y = x._real_mul(two));
 
         fct_iii::fct_iii_unscaled(&mut Temp::new(self));
         
         if let Some(norm) = S::dft_half_norm(len)
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm));
+                .map(|x| (*x, x))
+                .for_each(|(x, y)| *y = x._real_div(norm));
         }
     }
-    fn dct_iv<S>(&mut self)
+    fn dct_iv_inplace<S>(&mut self)
     where
         S: SpectrumScaling
     {
@@ -182,8 +302,8 @@ where
         if let Some(norm) = S::dft_half_norm(len)
         {
             self.bulk_mut()
-                .map(|mut x| (*x.borrow_mut(), x))
-                .for_each(|(x, mut y)| *y.borrow_mut() = x._real_div(norm));
+                .map(|x| (*x, x))
+                .for_each(|(x, y)| *y = x._real_div(norm));
         }
     }
 }
@@ -196,7 +316,7 @@ mod test
     use bulks::{AsBulk, Bulk, IntoBulk};
     use linspace::Linspace;
 
-    use crate::{Dct, Dst, SpectrumScaling, scaling::{Mean, Orthogonal, Summed}, tests};
+    use crate::{Dct, Dst, DstInplace, SpectrumScaling, scaling::{Mean, Orthogonal, Summed}, tests};
 
     #[test]
     fn plot_dct()
@@ -209,10 +329,10 @@ mod test
 
         let w = (0.0..TAU).linspace_array::<N>();
         let xf = [
-            { let mut y = x; y.dct_i::<Summed>(); y },
-            { let mut y = x; y.dct_ii::<Summed>(); y },
-            { let mut y = x; y.dct_iii::<Summed>(); y },
-            { let mut y = x; y.dct_iv::<Summed>(); y }
+            x.dct_i::<Summed>(),
+            x.dct_ii::<Summed>(),
+            x.dct_iii::<Summed>(),
+            x.dct_iv::<Summed>()
         ];
 
         ezplot::plot_curves("X(e^jw)", "plots/x_z_dct.png", xf.map(|xf| w.into_bulk().zip(xf)))
@@ -228,30 +348,22 @@ mod test
             .map(|x| x as f32)
             .collect_array();
 
-        let mut b = a;
-        b.dct_i::<S>();
-        b.idct_i::<S>();
+        let b = a.dct_i::<S>().idct_i::<S>();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
 
-        let mut b = a;
-        b.dct_ii::<S>();
-        b.idct_ii::<S>();
+        let b = a.dct_ii::<S>().idct_ii::<S>();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
 
-        let mut b = a;
-        b.dct_iii::<S>();
-        b.idct_iii::<S>();
+        let b = a.dct_iii::<S>().idct_iii::<S>();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
 
-        let mut b = a;
-        b.dct_iv::<S>();
-        b.idct_iv::<S>();
+        let b = a.dct_iv::<S>().idct_iv::<S>();
 
         println!("{b:?}");
         assert!(tests::approx_eq(&a, &b, 1e-5));
@@ -323,18 +435,16 @@ mod test
             x[l - 1] /= SQRT_2;
         }
 
-        let mut b = a;
+        let b = a.dct_i::<Summed>();
         let mut c = a;
-        b.dct_i::<Summed>();
         dct_i_direct_unscaled(&mut c);
 
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
 
-        let mut b = a;
+        let b = a.dct_i::<Orthogonal>();
         let mut c = a;
-        b.dct_i::<Orthogonal>();
         dct_i_direct(&mut c);
 
         println!("{b:?}");
@@ -377,18 +487,16 @@ mod test
             x[0] /= SQRT_2;
         }
         
-        let mut b = a;
+        let b = a.dct_ii::<Summed>();
         let mut c = a;
-        b.dct_ii::<Summed>();
         dct_ii_direct_unscaled(&mut c);
 
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
         
-        let mut b = a;
+        let b = a.dct_ii::<Orthogonal>();
         let mut c = a;
-        b.dct_ii::<Orthogonal>();
         dct_ii_direct(&mut c);
 
         println!("{b:?}");
@@ -433,18 +541,16 @@ mod test
             }
         }
         
-        let mut b = a;
+        let b = a.dct_iii::<Summed>();
         let mut c = a;
-        b.dct_iii::<Summed>();
         dct_iii_direct_unscaled(&mut c);
 
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
         
-        let mut b = a;
+        let b = a.dct_iii::<Orthogonal>();
         let mut c = a;
-        b.dct_iii::<Orthogonal>();
         dct_iii_direct(&mut c);
 
         println!("{b:?}");
@@ -486,18 +592,16 @@ mod test
             }
         }
 
-        let mut b = a;
+        let b = a.dct_iv::<Summed>();
         let mut c = a;
-        b.dct_iv::<Summed>();
         dct_iv_direct_unscaled(&mut c);
 
         println!("{b:?}");
         println!("{c:?}");
         assert!(tests::approx_eq(&b, &c, 1e-5));
 
-        let mut b = a;
+        let b = a.dct_iv::<Orthogonal>();
         let mut c = a;
-        b.dct_iv::<Orthogonal>();
         dct_iv_direct(&mut c);
 
         println!("{b:?}");
@@ -513,15 +617,14 @@ mod test
             .map(|x| x as f32)
             .collect_array();
 
-        let mut c = a;
-        c.dct_ii::<Summed>();
+        let c = a.dct_ii::<Summed>();
 
         let mut s = a;
         s.bulk_mut()
             .skip(1)
             .step_by(2)
             .for_each(|x| *x = -*x);
-        s.dst_ii::<Summed>();
+        s.dst_ii_inplace::<Summed>();
         s.reverse();
 
         println!("{c:?}");
@@ -537,13 +640,11 @@ mod test
             .map(|x| x as f32)
             .collect_array();
 
-        let mut c = a;
-        c.dct_iii::<Summed>();
+        let c = a.dct_iii::<Summed>();
 
         let mut s = a.into_bulk()
             .rev()
-            .collect_array();
-        s.dst_iii::<Summed>();
+            .dst_iii::<Summed>();
         s.bulk_mut()
             .skip(1)
             .step_by(2)
@@ -562,13 +663,11 @@ mod test
             .map(|x| x as f32)
             .collect_array();
 
-        let mut c = a;
-        c.dct_iv::<Summed>();
+        let c = a.dct_iv::<Summed>();
 
         let mut s = a.into_bulk()
             .rev()
-            .collect_array();
-        s.dst_iv::<Summed>();
+            .dst_iv::<Summed>();
         s.bulk_mut()
             .skip(1)
             .step_by(2)

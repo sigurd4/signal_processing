@@ -1,11 +1,11 @@
-use core::{borrow::BorrowMut, marker::Destruct};
+use core::marker::Destruct;
 
 use array_trait::{length::{self, LengthValue}};
 use bulks::{AsBulk, Bulk, IntoBulk};
 
 use crate::util;
 
-pub const trait Permute<T>
+pub const trait Permute
 {
     /// Performs the digit-reverse permutation with any radix. Length must be a power of the radix.
     /// 
@@ -59,9 +59,9 @@ pub const trait Permute<T>
     fn grey_code_permutation(&mut self);
 }
 
-const impl<B, T> Permute<T> for B
+const impl<B, T> Permute for B
 where
-    for<'a> &'a mut B: ~const IntoBulk<Item: ~const BorrowMut<T> + ~const Destruct, IntoBulk: ~const Destruct>,
+    for<'a> &'a mut B: ~const IntoBulk<Item = &'a mut T, IntoBulk: ~const Destruct>,
     B: ?Sized
 {
     fn digit_rev_permutation<R>(&mut self, radix: R)
@@ -125,7 +125,7 @@ where
             if j != i
             {
                 self.bulk_mut()
-                    .swap(i, j);
+                    .swap::<T>(i, j);
             }
             i += 1;
         }

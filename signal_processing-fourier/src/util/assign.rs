@@ -7,6 +7,7 @@ use crate::util::{IntoComplex, TruncateIm};
 pub trait RealMul: ComplexFloat
 {
     fn _real_mul(self, real: Self::Real) -> Self;
+    fn _real_mul_assign(&mut self, real: Self::Real);
 }
 impl<C> RealMul for C
 where
@@ -16,6 +17,10 @@ where
     {
         self*TruncateIm::from_real(real)
     }
+    default fn _real_mul_assign(&mut self, real: Self::Real)
+    {
+        self._mul_assign(TruncateIm::from_real(real));
+    }
 }
 impl<C> RealMul for C
 where
@@ -24,6 +29,10 @@ where
     fn _real_mul(self, real: Self::Real) -> Self
     {
         self*real
+    }
+    fn _real_mul_assign(&mut self, real: Self::Real)
+    {
+        self._mul_assign(real);
     }
 }
 

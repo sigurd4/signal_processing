@@ -42,8 +42,6 @@ mod tests
 
     use bulks::*;
     use linspace::Linspace;
-    use num_complex::Complex;
-    use num_traits::Zero;
     use signal_processing_fourier::{Dft, scaling::Summed};
     use signal_processing_window_trait::{Shape, Window, WindowFn};
     use to_snake_case::ToSnakeCase;
@@ -64,10 +62,8 @@ mod tests
         ezplot::plot_curves("g(n/N)", &format!("plots/windows/g_n_{type_name}.png"), [data]).unwrap();
 
         let mut w_f = w.into_bulk()
-            .map(Complex::from)
-            .chain([Complex::zero(); N/2])
-            .collect_array();
-        w_f.dft::<Summed>();
+            .chain([0.0; N/2])
+            .dft::<Summed>();
         w_f.rotate_right(N/4);
         let data = (-PI..PI).linspace(w.len()).zip(w_f.into_bulk().map(|w| 20.0*w.norm().log10()));
         
