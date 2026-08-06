@@ -1,29 +1,27 @@
 [workspace]
 resolver = "3"
 members = [
-    "signal_processing",
-    "signal_processing-systems",
-    "signal_processing-transforms",
-    "signal_processing-fourier",
-    "signal_processing-window_trait",
-    "signal_processing-filter_trait",
-    "signal_processing-traits",
-    "signal_processing-windows",
+    #"signal_processing",
+    #"convolution",
+    #"dynamic_systems",
+    "fourier_transforms",
+    "window_trait",
+    #"filter_trait",
+    "window_functions",
     "ezplot",
 ]
 
 [workspace.dependencies]
-signal_processing-systems = { path = "signal_processing-systems" }
-signal_processing-transforms = { path = "signal_processing-transforms" }
-signal_processing-fourier = { path = "signal_processing-fourier" }
-signal_processing-window_trait = { path = "signal_processing-window_trait" }
-signal_processing-filter_trait = { path = "signal_processing-filter_trait" }
-signal_processing-traits = { path = "signal_processing-traits" }
-signal_processing-windows = { path = "signal_processing-windows" }
+convolution = { path = "convolution" }
+dynamic_systems = { path = "dynamic_systems" }
+fourier_transforms = { path = "fourier_transforms" }
+window_trait = { path = "window_trait" }
+filter_trait = { path = "filter_trait" }
+window_functions = { path = "window_functions" }
 ezplot = { path = "ezplot" }
 
 moddef = "0.3.0"
-currying = {version = "0.4.0", features = ["rcurry"]}
+currying = {version = "0.4.1", features = ["rcurry"]}
 bulks = { version = "0.9.2", default-features = false, features = ["alloc"] }
 array_trait = { version = "1.1.25", default-features = false, features = ["alloc", "length"] }
 num-complex = { version = "0.4.6", default-features = false, features = ["std"] }
