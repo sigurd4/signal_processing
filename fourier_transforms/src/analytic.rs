@@ -1,10 +1,10 @@
-use core::borrow::{Borrow, BorrowMut};
+use core::borrow::BorrowMut;
 
 use array_trait::length;
 use bulks::{AsBulk, Bulk, IntoBulk};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst, Zero};
-use crate::{Dft, DftInplace, scaling::Summed, util::{CollectNearestComplex, AddAssignSpec, Collection, MulAssignSpec, TruncateIm}};
+use crate::{Dft, DftInplace, scaling::Summed, util::{CollectNearestComplex, AddAssignSpec, Collection}};
 
 pub trait AnalyticSignal: IntoBulk<Item: Float + FloatConst>
 {

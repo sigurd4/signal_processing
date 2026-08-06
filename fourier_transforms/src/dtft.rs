@@ -31,9 +31,6 @@ where
 mod test
 {
     use core::f64::consts::{FRAC_1_SQRT_2, TAU};
-
-    use num_complex::Complex;
-
     use crate::{Dft, Dtft, scaling::Summed, tests};
 
     #[test]
@@ -41,7 +38,7 @@ mod test
     {
         let x = [1, 2, 3, 4, 5, 6, 7, 8].map(|x| x as f64);
 
-        let x_dft = x.map(|x| Complex::from(x)).dft::<Summed>();
+        let x_dft = x.dft::<Summed>();
 
         for (n, xf_dft) in x_dft.into_iter()
             .enumerate()

@@ -120,7 +120,7 @@ mod test
         let m = img.height() as usize;
 
         let [mut r, mut g, mut b]: [_; 3] = core::array::from_fn(|c| {
-            Array2::from_shape_fn((n as usize, m as usize), |(i, j)| {
+            Array2::from_shape_fn((n, m), |(i, j)| {
                 let p = img.get_pixel(i as u32, j as u32);
                 Complex::from(p.0[c] as f64/255.0)
             })
@@ -138,9 +138,9 @@ mod test
         {
             for j in 0..m
             {
-                let r = (r[(i, j)].re*255.0).max(0.0).min(255.0) as u8;
-                let g = (g[(i, j)].re*255.0).max(0.0).min(255.0) as u8;
-                let b = (b[(i, j)].re*255.0).max(0.0).min(255.0) as u8;
+                let r = (r[(i, j)].re*255.0).clamp(0.0, 255.0) as u8;
+                let g = (g[(i, j)].re*255.0).clamp(0.0, 255.0) as u8;
+                let b = (b[(i, j)].re*255.0).clamp(0.0, 255.0) as u8;
                 img.put_pixel(i as u32, j as u32, Rgba([r, g, b, 255]))
             }
         }
@@ -151,9 +151,9 @@ mod test
         {
             for j in 0..m
             {
-                let r = (r[(i, j)].im*255.0).max(0.0).min(255.0) as u8;
-                let g = (g[(i, j)].im*255.0).max(0.0).min(255.0) as u8;
-                let b = (b[(i, j)].im*255.0).max(0.0).min(255.0) as u8;
+                let r = (r[(i, j)].im*255.0).clamp(0.0, 255.0) as u8;
+                let g = (g[(i, j)].im*255.0).clamp(0.0, 255.0) as u8;
+                let b = (b[(i, j)].im*255.0).clamp(0.0, 255.0) as u8;
                 img.put_pixel(i as u32, j as u32, Rgba([r, g, b, 255]))
             }
         }
@@ -192,9 +192,9 @@ mod test
         {
             for j in 0..m
             {
-                let r = (r[(i, j)].re*255.0).max(0.0).min(255.0) as u8;
-                let g = (g[(i, j)].re*255.0).max(0.0).min(255.0) as u8;
-                let b = (b[(i, j)].re*255.0).max(0.0).min(255.0) as u8;
+                let r = (r[(i, j)].re*255.0).clamp(0.0, 255.0) as u8;
+                let g = (g[(i, j)].re*255.0).clamp(0.0, 255.0) as u8;
+                let b = (b[(i, j)].re*255.0).clamp(0.0, 255.0) as u8;
                 img.put_pixel(i as u32, j as u32, Rgba([r, g, b, 255]))
             }
         }

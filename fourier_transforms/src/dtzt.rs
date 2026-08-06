@@ -56,7 +56,7 @@ mod test
         let point = Complex::new(0.8, 0.6);
         let ratio = Complex::new(1.13, 0.95);
 
-        let x_czt = x.map(|x| Complex::from(x)).czt::<Summed>(point, ratio);
+        let x_czt = x.czt::<Summed>(point, ratio);
 
         for (n, xf_czt) in x_czt.into_iter()
             .enumerate()

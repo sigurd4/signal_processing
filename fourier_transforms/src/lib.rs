@@ -9,6 +9,7 @@
 #![feature(trait_alias)]
 #![feature(generic_const_exprs)]
 #![feature(specialization)]
+#![allow(clippy::type_complexity)]
 
 moddef::moddef!(
     flat(pub) mod {
@@ -43,13 +44,13 @@ pub trait SpectrumScaling
 {
     type Inverse: SpectrumScaling<Inverse = Self>;
 
-    fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+    fn dft_norm<T>(len: impl LengthValue) -> Option<T>
     where
         T: Float + FloatConst;
-    fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+    fn dft_half_norm<T>(len: impl LengthValue) -> Option<T>
     where
         T: Float + FloatConst;
-    fn ortho_term_norm<'a, T>() -> Option<T>
+    fn ortho_term_norm<T>() -> Option<T>
     where
         T: Float + FloatConst;
     fn wht_norm_exp() -> i32;
@@ -66,19 +67,19 @@ pub mod scaling
     {
         type Inverse = Mean;
 
-        fn dft_norm<'a, T>(_len: impl LengthValue) -> Option<T>
+        fn dft_norm<T>(_len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             None
         }
-        fn dft_half_norm<'a, T>(_len: impl LengthValue) -> Option<T>
+        fn dft_half_norm<T>(_len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             None
         }
-        fn ortho_term_norm<'a, T>() -> Option<T>
+        fn ortho_term_norm<T>() -> Option<T>
         where
             T: Float + FloatConst
         {
@@ -94,19 +95,19 @@ pub mod scaling
     {
         type Inverse = Orthogonal;
 
-        fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        fn dft_norm<T>(len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt())
         }
-        fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        fn dft_half_norm<T>(len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt()/T::SQRT_2())
         }
-        fn ortho_term_norm<'a, T>() -> Option<T>
+        fn ortho_term_norm<T>() -> Option<T>
         where
             T: Float + FloatConst
         {
@@ -122,19 +123,19 @@ pub mod scaling
     {
         type Inverse = Summed;
 
-        fn dft_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        fn dft_norm<T>(len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             Some(<T as NumCast>::from(length::value::len(len)).unwrap())
         }
-        fn dft_half_norm<'a, T>(len: impl LengthValue) -> Option<T>
+        fn dft_half_norm<T>(len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             Some(<T as NumCast>::from(length::value::len(len)).unwrap()/(T::one() + T::one()))
         }
-        fn ortho_term_norm<'a, T>() -> Option<T>
+        fn ortho_term_norm<T>() -> Option<T>
         where
             T: Float + FloatConst
         {
@@ -207,7 +208,7 @@ where
         let len = self.data_length();
         
         let data = unsafe { &mut *(self as *mut Self) }.scratch_space(len);
-        let scratch_space = util::recurse_buffer::<_, E>(&mut unsafe { &mut *(self as *mut Self) }.data);
+        let scratch_space = util::recurse_buffer::<_, E>(unsafe { &mut *(self as *mut Self) }.data);
 
         Temp::<[E], E, _> {
             len: length::value::or_len(length::value::len(len)),

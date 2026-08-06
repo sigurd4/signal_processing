@@ -319,9 +319,9 @@ mod test
     #[test]
     fn test_toeplitz()
     {
-        let mut x = [1.0, 2.0, 3.0, 4.0].into_bulk().map(|x| Complex::from(x)).collect();
-        let c = [0.5, 1.0, -0.5, -1.0].into_bulk().map(|x| Complex::from(x)).collect_array();
-        let r = [0.5, 1.0, -0.5, -1.0].into_bulk().map(|x| Complex::from(x)).collect_array();
+        let mut x = [1.0, 2.0, 3.0, 4.0].into_bulk().map(Complex::from).collect();
+        let c = [0.5, 1.0, -0.5, -1.0].into_bulk().map(Complex::from).collect_array();
+        let r = [0.5, 1.0, -0.5, -1.0].into_bulk().map(Complex::from).collect_array();
 
         matmul_toeplitz(&mut x, c, r, 32);
 
