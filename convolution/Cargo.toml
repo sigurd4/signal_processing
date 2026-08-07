@@ -4,8 +4,11 @@ version = "0.1.0"
 edition = "2024"
 
 [features]
+default = ["fourier"]
+fourier = ["dep:fourier_transforms"]
 
 [dependencies]
+fourier_transforms = { workspace = true, optional = true }
 moddef = { workspace = true }
 bulks = { workspace = true }
 array_trait = { workspace = true }

@@ -2,7 +2,7 @@
 resolver = "3"
 members = [
     #"signal_processing",
-    #"convolution",
+    "convolution",
     #"dynamic_systems",
     "fourier_transforms",
     "window_trait",

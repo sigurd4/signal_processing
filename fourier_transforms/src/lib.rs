@@ -30,6 +30,7 @@ moddef::moddef!(
         dtft,
         dtzt,
         dwht,
+        dwt,
         zoom_dft
     },
     mod {
