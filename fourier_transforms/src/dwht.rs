@@ -1,11 +1,14 @@
 use core::ops::{Add, Sub};
 
 use array_trait::length;
-use bulks::{AsBulk, Bulk, IntoBulk};
+use bulks::{AsBulkMut, Bulk, IntoBulk};
 use num_complex::ComplexFloat;
 use num_traits::{Float, FloatConst};
 
-use crate::{Permute, SpectrumScaling, util::{CollectNearestFloat, Collection, RealMul}};
+use crate::{
+    Permute, SpectrumScaling,
+    util::{CollectNearestFloat, Collection, RealMul}
+};
 
 pub enum WhtOrdering
 {
@@ -55,26 +58,24 @@ where
     where
         S: SpectrumScaling
     {
-        let mut y = self.into_bulk()
-            .collect_nearest_float();
+        let mut y = self.into_bulk().collect_nearest_float();
         y.dwht_inplace::<S>(ordering);
         y
     }
+
     fn idwht<S>(self, ordering: WhtOrdering) -> Self::Output
     where
         S: SpectrumScaling
     {
-        let mut y = self.into_bulk()
-            .collect_nearest_float();
+        let mut y = self.into_bulk().collect_nearest_float();
         y.idwht_inplace::<S>(ordering);
         y
     }
 }
 impl<B, T> DwhtInplaceUnscaled for B
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
-    T: Copy + Add<Output = T> + Sub<Output = T>,
-    B: ?Sized
+    B: for<'a> AsBulkMut<'a, Elem = T> + ?Sized,
+    T: Copy + Add<Output = T> + Sub<Output = T>
 {
     fn dwht_unscaled_inplace(&mut self, ordering: WhtOrdering)
     {
@@ -88,11 +89,12 @@ where
         let mut h = 1;
         while length::value::lt(h, len)
         {
-            for i in bulks::range([(); 0], len).step_by(h*2)
+            for i in bulks::range([(); 0], len).step_by(h * 2)
             {
                 for j in i..i + h
                 {
-                    let [p, q] = self.bulk_mut()
+                    let [p, q] = self
+                        .bulk_mut()
                         .skip(j)
                         .step_by(h)
                         .map(Some)
@@ -110,22 +112,20 @@ where
         }
         match ordering
         {
-            WhtOrdering::Sequency => {
+            WhtOrdering::Sequency =>
+            {
                 self.bit_rev_permutation();
                 self.grey_code_permutation();
-            },
+            }
             WhtOrdering::Hadamard => (),
-            WhtOrdering::Dyadic => {
-                self.bit_rev_permutation()
-            },
+            WhtOrdering::Dyadic => self.bit_rev_permutation()
         }
     }
 }
 impl<B, T> DwhtInplace for B
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut T>,
-    T: ComplexFloat<Real: 'static>,
-    B: ?Sized
+    B: for<'a> AsBulkMut<'a, Elem = T> + ?Sized,
+    T: ComplexFloat<Real: 'static>
 {
     fn dwht_inplace<S>(&mut self, ordering: WhtOrdering)
     where
@@ -135,15 +135,18 @@ where
         let len = self.bulk_mut().len();
         let power = len.ilog2() as i32 + S::wht_norm_exp();
         let scale: T::Real = Float::powi(FloatConst::FRAC_1_SQRT_2(), power);
-        self.bulk_mut()
-            .for_each(|x| x._real_mul_assign(scale));
+        self.bulk_mut().for_each(|x| x._real_mul_assign(scale));
     }
 }
 
 #[cfg(test)]
 mod test
 {
-    use crate::{Dwht, SpectrumScaling, WhtOrdering, scaling::{Mean, Orthogonal, Summed}, tests};
+    use crate::{
+        Dwht, SpectrumScaling, WhtOrdering,
+        scaling::{Mean, Orthogonal, Summed},
+        tests
+    };
 
     #[test]
     fn test_dwht()
@@ -151,7 +154,7 @@ mod test
         let x = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
 
         let xf = x.dwht::<Summed>(WhtOrdering::Sequency);
-        
+
         println!("{:?}", xf);
     }
 
@@ -162,7 +165,7 @@ mod test
         let a = [19, -1, 11, -9, -7, 13, -15, 5].map(|x| x as f32);
 
         let b = a.dwht::<S>(WhtOrdering::Sequency).idwht::<S>(WhtOrdering::Sequency);
-        
+
         println!("{:?}", b);
         assert!(tests::approx_eq(&a, &b, 1e-5))
     }

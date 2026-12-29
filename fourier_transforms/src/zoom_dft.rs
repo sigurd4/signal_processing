@@ -1,8 +1,8 @@
 use core::ops::Range;
 
-use bulks::{AsBulk, Bulk, IntoBulk};
-use num_traits::{Float, FloatConst};
+use bulks::{AsBulkMut, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
+use num_traits::{Float, FloatConst};
 
 use crate::{Czt, CztInplace, SpectrumScaling};
 
@@ -36,7 +36,7 @@ pub trait ZoomDftInplace: CztInplace
 impl<B, T> ZoomDft for B
 where
     B: IntoBulk<Item: ComplexFloat<Real = T>>,
-    T: Float + FloatConst + 'static 
+    T: Float + FloatConst + 'static
 {
     fn zoom_dft<S>(self, angle: Range<T>) -> Self::Output
     where
@@ -44,21 +44,21 @@ where
     {
         let x = self.into_bulk();
         let len = x.len();
-        x.czt::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()))
+        x.czt::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end) / T::from(len).unwrap()))
     }
+
     fn zoom_idft<S>(self, angle: Range<T>) -> Self::Output
     where
         S: SpectrumScaling
     {
         let x = self.into_bulk();
         let len = x.len();
-        x.iczt::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()))
+        x.iczt::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end) / T::from(len).unwrap()))
     }
 }
 impl<B, T> ZoomDftInplace for B
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     fn zoom_dft_inplace<S>(&mut self, angle: Range<T>)
@@ -66,14 +66,15 @@ where
         S: SpectrumScaling
     {
         let len = self.bulk_mut().len();
-        self.czt_inplace::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()));
+        self.czt_inplace::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end) / T::from(len).unwrap()));
     }
+
     fn zoom_idft_inplace<S>(&mut self, angle: Range<T>)
     where
         S: SpectrumScaling
     {
         let len = self.bulk_mut().len();
-        self.iczt_inplace::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end)/T::from(len).unwrap()));
+        self.iczt_inplace::<S>(Complex::cis(angle.start), Complex::cis((angle.start - angle.end) / T::from(len).unwrap()));
     }
 }
 
@@ -95,13 +96,11 @@ mod test
         const T: f64 = 1.0;
         const F: f64 = 220.0;
         const K: usize = 3;
-        
-        let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
+
+        let x: [_; N] = core::array::from_fn(|i| (TAU * F * i as f64 / N as f64 * T).sin());
 
         let w = (0.0..TAU).linspace_array::<N>();
-        let xf = core::array::from_fn::<_, K, _>(|i| {
-            x.zoom_dft::<Summed>(0.0..TAU*2.0f64.powi(i as i32 + 1))
-        });
+        let xf = core::array::from_fn::<_, K, _>(|i| x.zoom_dft::<Summed>(0.0..TAU * 2.0f64.powi(i as i32 + 1)));
 
         ezplot::plot_curves("X(e^jw)", "plots/x_z_zoom_dft.png", xf.map(|xf| w.into_bulk().zip(xf.map(|xf| xf.norm())))).unwrap()
     }
@@ -124,7 +123,7 @@ mod test
     {
         let x = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(|x| Complex::from(x as f64));
 
-        let angle = 0.0..TAU/0.33;
+        let angle = 0.0..TAU / 0.33;
 
         let y = x.zoom_dft::<Summed>(angle.clone()).zoom_idft::<Summed>(angle);
 

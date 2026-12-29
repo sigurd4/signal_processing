@@ -5,7 +5,6 @@
 #![feature(const_ops)]
 #![feature(const_destruct)]
 #![feature(const_index)]
-#![feature(allocator_api)]
 #![feature(trait_alias)]
 #![feature(generic_const_exprs)]
 #![feature(specialization)]
@@ -74,18 +73,21 @@ pub mod scaling
         {
             None
         }
+
         fn dft_half_norm<T>(_len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
             None
         }
+
         fn ortho_term_norm<T>() -> Option<T>
         where
             T: Float + FloatConst
         {
             None
         }
+
         fn wht_norm_exp() -> i32
         {
             3
@@ -102,18 +104,21 @@ pub mod scaling
         {
             Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt())
         }
+
         fn dft_half_norm<T>(len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
-            Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt()/T::SQRT_2())
+            Some(<T as NumCast>::from(length::value::len(len)).unwrap().sqrt() / T::SQRT_2())
         }
+
         fn ortho_term_norm<T>() -> Option<T>
         where
             T: Float + FloatConst
         {
             Some(T::SQRT_2())
         }
+
         fn wht_norm_exp() -> i32
         {
             0
@@ -130,18 +135,21 @@ pub mod scaling
         {
             Some(<T as NumCast>::from(length::value::len(len)).unwrap())
         }
+
         fn dft_half_norm<T>(len: impl LengthValue) -> Option<T>
         where
             T: Float + FloatConst
         {
-            Some(<T as NumCast>::from(length::value::len(len)).unwrap()/(T::one() + T::one()))
+            Some(<T as NumCast>::from(length::value::len(len)).unwrap() / (T::one() + T::one()))
         }
+
         fn ortho_term_norm<T>() -> Option<T>
         where
             T: Float + FloatConst
         {
             None
         }
+
         fn wht_norm_exp() -> i32
         {
             -3
@@ -149,14 +157,13 @@ pub mod scaling
     }
 }
 
-struct Temp<'a, B, E, L = <BulkLength<<&'a mut B as IntoBulk>::IntoBulk> as Length>::Value>
+struct Temp<'a, B, E, L = <BulkLength<<B as AsBulkMut<'a>>::AsBulkMut> as Length>::Value>
 where
-    for<'b> &'b mut B: IntoBulk,
-    B: ?Sized,
+    B: for<'b> AsBulkMut<'b> + ?Sized,
     E: Copy,
     L: LengthValue
 {
-    len: length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>,
+    len: length::Value<BulkLength<<B as AsBulkMut<'a>>::AsBulkMut>>,
     data: &'a mut B,
     scratch_space: Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'a mut [E]>>
 }
@@ -173,9 +180,9 @@ where
     B: ?Sized + 'a,
     L: LengthValue
 {
-    fn bulk_mut<'b>(&'b mut self) -> bulks::Take<<&'b mut B as IntoBulk>::IntoBulk, L::Length<()>>
+    fn bulk_mut<'b>(&'b mut self) -> bulks::Take<<B as AsBulkMut<'b>>::AsBulkMut, L::Length<()>>
     where
-        &'b mut B: IntoBulk
+        B: AsBulkMut<'b>
     {
         self.data.bulk_mut().take(self.len)
     }
@@ -198,16 +205,15 @@ where
 
 impl<'a, B, E> Temp<'a, B, E>
 where
-    for<'b> &'b mut B: IntoBulk<Item = &'b mut E>,
-    B: ?Sized,
+    B: for<'b> AsBulkMut<'b, Elem = E> + ?Sized,
     E: Copy
 {
-    pub fn swap_temp<'b>(&'b mut self) -> Temp<'b, [E], E, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>
+    pub fn swap_temp<'b>(&'b mut self) -> Temp<'b, [E], E, length::Value<BulkLength<<B as AsBulkMut<'a>>::AsBulkMut>>>
     where
         E: Zero + 'static
     {
         let len = self.data_length();
-        
+
         let data = unsafe { &mut *(self as *mut Self) }.scratch_space(len);
         let scratch_space = util::recurse_buffer::<_, E>(unsafe { &mut *(self as *mut Self) }.data);
 
@@ -226,17 +232,13 @@ where
         let len = self.data_length();
         let n = length::value::div(len, length::value::max(m, [(); 1]));
         let r = length::value::rem(len, length::value::max(m, [(); 1]));
-        
+
         let mut temp = self.swap_temp();
 
         let (mut data, scratch_space) = temp.data_with_scratch_space(len);
-        let mut iter = data.bulk_mut()
-            .zip(scratch_space)
-            .step_by(n)
-            .into_iter();
-        
-        for (temp, bulk) in iter.by_ref()
-            .take(length::value::len(m))
+        let mut iter = data.bulk_mut().zip(scratch_space).step_by(n).into_iter();
+
+        for (temp, bulk) in iter.by_ref().take(length::value::len(m))
         {
             recurse(Temp::<[E], E> {
                 len: length::value::or_len(length::value::len(n)),
@@ -244,7 +246,8 @@ where
                 scratch_space: Some(Err(unsafe { core::slice::from_raw_parts_mut(bulk, length::value::len(n)) }))
             })
         }
-        if length::value::gt(r, [(); 0]) && let Some((temp, bulk)) = iter.next()
+        if length::value::gt(r, [(); 0])
+            && let Some((temp, bulk)) = iter.next()
         {
             recurse(Temp::<[E], E> {
                 len: length::value::or_len(length::value::len(r)),
@@ -256,8 +259,7 @@ where
 }
 impl<'a, B, E, L> Temp<'a, B, E, L>
 where
-    for<'b> &'b mut B: IntoBulk,
-    B: ?Sized,
+    B: for<'b> AsBulkMut<'b> + ?Sized,
     E: Copy,
     L: LengthValue
 {
@@ -271,12 +273,12 @@ where
         }
     }
 
-    pub fn data_length<'b>(&'b self) -> length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>
+    pub fn data_length<'b>(&'b self) -> length::Value<BulkLength<<B as AsBulkMut<'a>>::AsBulkMut>>
     {
         self.len
     }
 
-    pub fn data<'b>(&'b mut self) -> TempData<'b, B, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>
+    pub fn data<'b>(&'b mut self) -> TempData<'b, B, length::Value<BulkLength<<B as AsBulkMut<'a>>::AsBulkMut>>>
     {
         TempData::<B, _> { len: self.len, data: self.data }
     }
@@ -289,17 +291,13 @@ where
         TempSpec::<E, L>::scratch_space(&mut *self.data, &mut self.scratch_space, self.len, scratch_len)
     }
 
-    pub fn data_with_scratch_space<'b>(&'b mut self, scratch_len: L) -> (TempData<'b, B, length::Value<BulkLength<<&'a mut B as IntoBulk>::IntoBulk>>>, &'b mut [E])
+    pub fn data_with_scratch_space<'b>(&'b mut self, scratch_len: L) -> (TempData<'b, B, length::Value<BulkLength<<B as AsBulkMut<'a>>::AsBulkMut>>>, &'b mut [E])
     where
         E: Zero,
         'a: 'b
     {
-        let scratch_space = unsafe {
-            (&mut *(self as *mut Self)).scratch_space(scratch_len)
-        };
-        let data = unsafe {
-            (&mut *(self as *mut Self)).data()
-        };
+        let scratch_space = unsafe { (&mut *(self as *mut Self)).scratch_space(scratch_len) };
+        let data = unsafe { (&mut *(self as *mut Self)).data() };
         (data, scratch_space)
     }
 
@@ -312,7 +310,8 @@ where
             data: self.data,
             scratch_space: match &mut self.scratch_space
             {
-                Some(scratch_space) => {
+                Some(scratch_space) =>
+                {
                     let slice = match scratch_space
                     {
                         Ok(buffer) => buffer.borrow_mut(),
@@ -320,8 +319,8 @@ where
                     };
 
                     Some(Err(slice))
-                },
-                None => None,
+                }
+                None => None
             }
         }
     }
@@ -368,10 +367,8 @@ where
             fn preserve(slice: &mut [E]) -> Option<&mut [Self]>
             {
                 let len = slice.len();
-                let m = core::mem::size_of::<E>()/core::mem::size_of::<T>();
-                let slice = unsafe {
-                    core::slice::from_raw_parts_mut(slice.as_mut_ptr().cast(), len/m)
-                };
+                let m = core::mem::size_of::<E>() / core::mem::size_of::<T>();
+                let slice = unsafe { core::slice::from_raw_parts_mut(slice.as_mut_ptr().cast(), len / m) };
                 Some(slice)
             }
         }
@@ -381,7 +378,8 @@ where
             data: self.data,
             scratch_space: match &mut self.scratch_space
             {
-                Some(scratch_space) => {
+                Some(scratch_space) =>
+                {
                     let slice = match scratch_space
                     {
                         Ok(buffer) => buffer.borrow_mut(),
@@ -389,16 +387,15 @@ where
                     };
 
                     Preserve::preserve(slice).map(Err)
-                },
-                None => None,
+                }
+                None => None
             }
         }
     }
 }
 impl<'a, B, E, L> Drop for Temp<'a, B, E, L>
 where
-    for<'b> &'b mut B: IntoBulk,
-    B: ?Sized,
+    B: for<'b> AsBulkMut<'b> + ?Sized,
     E: Copy,
     L: LengthValue
 {
@@ -408,14 +405,17 @@ where
     }
 }
 
-trait TempSpec<E, L>
+trait TempSpec<E, L>: for<'b> AsBulkMut<'b>
 where
-    for<'b> &'b mut Self: IntoBulk,
     E: Copy,
     L: LengthValue
 {
-    fn scratch_space<'a, 'b, N>(data: &'a mut Self, scratch_space: &'a mut Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>, len: N, scratch_len: L)
-        -> &'a mut [E]
+    fn scratch_space<'a, 'b, N>(
+        data: &'a mut Self,
+        scratch_space: &'a mut Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>,
+        len: N,
+        scratch_len: L
+    ) -> &'a mut [E]
     where
         E: Copy + Zero + 'a,
         N: LengthValue;
@@ -424,18 +424,20 @@ where
     where
         N: LengthValue
     {
-
     }
 }
 impl<E, L, B> TempSpec<E, L> for B
 where
-    for<'b> &'b mut B: IntoBulk,
-    B: ?Sized,
+    B: for<'b> AsBulkMut<'b> + ?Sized,
     E: Copy,
     L: LengthValue
 {
-    default fn scratch_space<'a, 'b, N>(_data: &'a mut Self, scratch_space: &'a mut Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>, _len: N, scratch_len: L)
-        -> &'a mut [E]
+    default fn scratch_space<'a, 'b, N>(
+        _data: &'a mut Self,
+        scratch_space: &'a mut Option<Result<<L as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>,
+        _len: N,
+        scratch_len: L
+    ) -> &'a mut [E]
     where
         E: Copy + Zero + 'a,
         N: LengthValue
@@ -448,17 +450,20 @@ where
     where
         N: LengthValue
     {
-        
     }
 }
 impl<E, T, A> TempSpec<E, usize> for Vec<T, A>
 where
     E: Pod,
     T: Pod,
-    A: Allocator
+    A: Allocator + 'static
 {
-    fn scratch_space<'a, 'b, N>(data: &'a mut Self, scratch_space: &'a mut Option<Result<<usize as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>, len: N, scratch_len: usize)
-        -> &'a mut [E]
+    fn scratch_space<'a, 'b, N>(
+        data: &'a mut Self,
+        scratch_space: &'a mut Option<Result<<usize as ScratchLength<E>>::ScratchSpace, &'b mut [E]>>,
+        len: N,
+        scratch_len: usize
+    ) -> &'a mut [E]
     where
         E: Copy + Zero + 'a,
         N: LengthValue
@@ -473,9 +478,9 @@ where
             {
                 let len = length::value::len(len);
                 let m = core::mem::size_of::<E>().div_ceil(core::mem::size_of::<T>());
-                let old_len = (data.len() - len)/m;
-                data.resize(len + scratch_len*m, T::zeroed());
-                let new_len = (data.len() - len)/m;
+                let old_len = (data.len() - len) / m;
+                data.resize(len + scratch_len * m, T::zeroed());
+                let new_len = (data.len() - len) / m;
 
                 unsafe {
                     let slice = core::slice::from_raw_parts_mut((&mut data[len] as *mut T).cast::<E>(), scratch_len);
@@ -483,7 +488,7 @@ where
                     {
                         core::ptr::write(ptr, Zero::zero())
                     }
-                    return slice
+                    return slice;
                 }
             }
         }
@@ -500,7 +505,7 @@ where
         if data.len() > len
         {
             let m = core::mem::size_of::<E>().div_ceil(core::mem::size_of::<T>());
-            let scratch_len = (data.len() - len)/m;
+            let scratch_len = (data.len() - len) / m;
             unsafe {
                 let slice = core::slice::from_raw_parts_mut((&mut data[len] as *mut T).cast::<E>(), scratch_len);
                 core::ptr::drop_in_place(slice);
@@ -514,7 +519,7 @@ use core::borrow::BorrowMut;
 use std::alloc::Allocator;
 
 use array_trait::length::{self, Length, LengthValue};
-use bulks::{AsBulk, Bulk, BulkLength, IntoBulk};
+use bulks::{AsBulkMut, Bulk, BulkLength};
 use bytemuck::Pod;
 use num_traits::{Float, FloatConst, Zero};
 
@@ -543,16 +548,11 @@ mod tests
     {
         if lhs.len() != rhs.len()
         {
-            return false
+            return false;
         }
-        lhs.iter()
-            .zip(rhs)
-            .all(|(a, b)| (*a - *b).abs() <= diff)
+        lhs.iter().zip(rhs).all(|(a, b)| (*a - *b).abs() <= diff)
     }
 
     #[test]
-    fn it_works()
-    {
-        
-    }
+    fn it_works() {}
 }

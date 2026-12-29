@@ -1,11 +1,11 @@
 use core::marker::Destruct;
 
 use array_trait::{length::{self, LengthValue}};
-use bulks::{AsBulk, Bulk, IntoBulk};
+use bulks::{AsBulk, AsBulkMut, Bulk, BulkLength, IntoBulk};
 
 use crate::util;
 
-pub const trait Permute
+pub const trait Permute: for<'a> AsBulkMut<'a>
 {
     /// Performs the digit-reverse permutation with any radix. Length must be a power of the radix.
     /// 
@@ -61,15 +61,14 @@ pub const trait Permute
 
 const impl<B, T> Permute for B
 where
-    for<'a> &'a mut B: ~const IntoBulk<Item = &'a mut T, IntoBulk: ~const Destruct>,
-    B: ?Sized
+    B: for<'a> ~const AsBulkMut<'a, Elem = T, AsBulkMut: ~const Bulk + ~const Destruct> + ?Sized
 {
     fn digit_rev_permutation<R>(&mut self, radix: R)
     where
         R: LengthValue
     {
         let bulk = self.bulk_mut();
-        let len = bulk.length();
+        let len = length::value::or_len::<length::Value<BulkLength<B::AsBulkMut>>>(bulk.len());
         core::mem::drop(bulk);
 
         if length::value::le(len, radix)
@@ -105,7 +104,7 @@ where
     fn grey_code_permutation(&mut self)
     {
         let bulk = self.bulk_mut();
-        let len = bulk.length();
+        let len = length::value::or_len::<length::Value<BulkLength<B::AsBulkMut>>>(bulk.len());
         core::mem::drop(bulk);
 
         if length::value::le(len, [(); 2])

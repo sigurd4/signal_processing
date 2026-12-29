@@ -2,7 +2,7 @@ use core::borrow::{Borrow, BorrowMut};
 use std::{f64::consts::TAU};
 
 use array_trait::length::{self, LengthValue};
-use bulks::{AsBulk, Bulk, IntoBulk, Nearest};
+use bulks::{AsBulk, AsBulkMut, Bulk, IntoBulk, Nearest};
 use num_complex::Complex;
 use num_traits::{Float, FloatConst, NumCast, One, Zero};
 
@@ -10,8 +10,7 @@ use crate::{Temp, util::{self, AddAssignSpec, MulAssignSpec}};
 
 pub fn fft_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>)
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();
@@ -54,8 +53,7 @@ where
 
 pub fn partial_fft_unscaled<B, T, const I: bool, M>(temp: &mut Temp<B, Complex<T>>, m: M)
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static,
     M: LengthValue
 {
@@ -81,8 +79,7 @@ where
 
 pub fn fft_radix2_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();
@@ -160,8 +157,7 @@ where
 
 pub fn fft_radix3_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();
@@ -254,8 +250,7 @@ where
 
 pub fn fft_radix5_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();
@@ -361,8 +356,7 @@ where
 
 pub fn fft_radix7_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();
@@ -480,8 +474,7 @@ where
 
 pub fn fft_radix_p_unscaled<B, T, P, const I: bool>(temp: &mut Temp<B, Complex<T>>, p: P) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static,
     P: LengthValue<Length<()>: Nearest>
 {
@@ -625,8 +618,7 @@ where
 
 pub fn fft_radix_n_sqrt_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>) -> bool
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();
@@ -640,8 +632,7 @@ where
 
 pub fn dft_unscaled<B, T, const I: bool>(temp: &mut Temp<B, Complex<T>>)
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     let len = temp.data_length();

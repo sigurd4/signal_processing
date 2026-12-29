@@ -1,7 +1,10 @@
-use bulks::{AsBulk, Bulk, IntoBulk};
+use crate::{
+    Permute, SpectrumScaling, Temp,
+    util::{CollectNearestComplex, Collection, DivAssignSpec, fft}
+};
+use bulks::{AsBulkMut, Bulk, IntoBulk};
 use num_complex::{Complex, ComplexFloat};
 use num_traits::{Float, FloatConst};
-use crate::{Permute, SpectrumScaling, Temp, util::{CollectNearestComplex, Collection, DivAssignSpec, fft}};
 
 pub trait Dft: IntoBulk<Item: ComplexFloat>
 {
@@ -18,7 +21,7 @@ pub trait Dft: IntoBulk<Item: ComplexFloat>
     where
         S: SpectrumScaling;
 }
-pub trait DftInplace: Permute
+pub trait DftInplace: Permute<Elem = Complex<Self::ItemReal>>
 {
     type ItemReal: Float + FloatConst;
 
@@ -35,7 +38,8 @@ pub trait DftInplace: Permute
 impl<B, T> Dft for B
 where
     B: IntoBulk<Item: ComplexFloat<Real = T>>,
-    T: Float + FloatConst + 'static
+    T: Float + FloatConst + 'static,
+    <B::IntoBulk as CollectNearestComplex>::Output: 'static
 {
     type Output = <B::IntoBulk as CollectNearestComplex>::Output;
 
@@ -43,25 +47,23 @@ where
     where
         S: SpectrumScaling
     {
-        let mut y = self.into_bulk()
-            .collect_nearest_complex();
+        let mut y = self.into_bulk().collect_nearest_complex();
         y.dft_inplace::<S>();
         y
     }
+
     fn idft<S>(self) -> Self::Output
     where
         S: SpectrumScaling
     {
-        let mut y = self.into_bulk()
-            .collect_nearest_complex();
+        let mut y = self.into_bulk().collect_nearest_complex();
         y.idft_inplace::<S>();
         y
     }
 }
 impl<B, T> DftInplace for B
 where
-    for<'a> &'a mut B: IntoBulk<Item = &'a mut Complex<T>>,
-    B: ?Sized,
+    B: for<'a> AsBulkMut<'a, Elem = Complex<T>> + ?Sized,
     T: Float + FloatConst + 'static
 {
     type ItemReal = T;
@@ -78,7 +80,7 @@ where
             bulk.for_each(|x| x._div_assign(norm))
         }
     }
-    
+
     fn idft_inplace<S>(&mut self)
     where
         S: SpectrumScaling
@@ -102,7 +104,11 @@ mod test
     use linspace::Linspace;
     use num_complex::Complex;
 
-    use crate::{Dft, Temp, scaling::{Mean, Orthogonal, Summed}, tests, util};
+    use crate::{
+        Dft, Temp,
+        scaling::{Mean, Orthogonal, Summed},
+        tests, util
+    };
 
     #[test]
     fn plot_dft()
@@ -110,14 +116,13 @@ mod test
         const N: usize = 2048;
         const T: f64 = 1.0;
         const F: f64 = 220.0;
-        
-        let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
+
+        let x: [_; N] = core::array::from_fn(|i| (TAU * F * i as f64 / N as f64 * T).sin());
 
         let w = (0.0..TAU).linspace_array::<N>();
         let xf = x.dft::<Summed>();
 
-        ezplot::plot_curves("X(e^jw)", "plots/x_z_dft.png", [w.into_bulk().zip(xf.map(|xf| xf.norm()))])
-            .unwrap()
+        ezplot::plot_curves("X(e^jw)", "plots/x_z_dft.png", [w.into_bulk().zip(xf.map(|xf| xf.norm()))]).unwrap()
     }
 
     #[test]
@@ -126,25 +131,19 @@ mod test
         const N: usize = 1024;
         const T: f64 = 0.1;
         const F: f64 = 220.0;
-        
-        let x: [_; N] = core::array::from_fn(|i| (TAU*F*i as f64/N as f64*T).sin());
+
+        let x: [_; N] = core::array::from_fn(|i| (TAU * F * i as f64 / N as f64 * T).sin());
 
         let t: [_; N] = (0.0..T).linspace_array::<N>();
-        let y: [_; N] = x.dft::<Summed>()
-            .idft::<Summed>();
+        let y: [_; N] = x.dft::<Summed>().idft::<Summed>();
 
-        ezplot::plot_curves("x(t)", "plots/x_t_idft.png", [t.into_bulk().zip(y.map(|y| y.re)), t.into_bulk().zip(x)])
-            .unwrap()
+        ezplot::plot_curves("x(t)", "plots/x_t_idft.png", [t.into_bulk().zip(y.map(|y| y.re)), t.into_bulk().zip(x)]).unwrap()
     }
 
     #[test]
     fn test_dft()
     {
-        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-            .into_bulk()
-            .map(|x| x as f64)
-            .map(Complex::from)
-            .collect_array();
+        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].into_bulk().map(|x| x as f64).map(Complex::from).collect_array();
 
         fn dft_direct_unscaled(x: &mut [Complex<f64>])
         {
@@ -180,11 +179,7 @@ mod test
     #[test]
     fn test_idft()
     {
-        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
-            .into_bulk()
-            .map(|x| x as f64)
-            .map(Complex::from)
-            .collect_array();
+        let a = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11].into_bulk().map(|x| x as f64).map(Complex::from).collect_array();
 
         fn idft_direct_unscaled(x: &mut [Complex<f64>])
         {
