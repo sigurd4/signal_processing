@@ -28,6 +28,7 @@ moddef::moddef!(
         hilbert,
         dtft,
         dtzt,
+        mdct,
         dwht,
         dwt,
         zoom_dft
